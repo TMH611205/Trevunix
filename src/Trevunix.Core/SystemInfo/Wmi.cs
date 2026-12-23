@@ -31,6 +31,22 @@ internal static class Wmi
         }
     }
 
+    /// <summary>The objects of <paramref name="className"/> linked to a query result, or none.</summary>
+    public static List<ManagementBaseObject> Related(ManagementBaseObject item, string className)
+    {
+        try
+        {
+            return ((ManagementObject)item)
+                .GetRelated(className)
+                .Cast<ManagementBaseObject>()
+                .ToList();
+        }
+        catch (Exception ex) when (IsUnavailable(ex))
+        {
+            return [];
+        }
+    }
+
     /// <summary>Runs a static method of a WMI class; null when WMI cannot.</summary>
     public static ManagementBaseObject? Invoke(
         string scope,

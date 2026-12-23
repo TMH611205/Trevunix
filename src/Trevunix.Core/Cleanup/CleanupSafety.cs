@@ -210,6 +210,13 @@ public sealed class CleanupSafety
         }
     }
 
+    /// <summary>
+    ///     Programs shipped as a single .NET file, Trevunix too, unpack their DLLs to Temp\.net and
+    ///     load some only when first needed. Without them a running program crashes later on.
+    /// </summary>
+    public static bool IsUnpackedProgram(FileInfo file) =>
+        file.FullName.Contains(@"\.net\", StringComparison.OrdinalIgnoreCase);
+
     internal static bool IsProtectedExtension(string extension) =>
         PersonalExtensions.Contains(extension);
 

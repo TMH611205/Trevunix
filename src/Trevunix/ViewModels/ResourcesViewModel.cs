@@ -15,14 +15,14 @@ using Wpf.Ui.Controls;
 namespace Trevunix.ViewModels;
 
 /// <summary>The "Free up resources" page: RAM, CPU, GPU and game mode sections in one place.</summary>
-public sealed partial class ResourcesViewModel : ObservableObject
+public sealed class ResourcesViewModel : SectionPage
 {
     public ResourcesViewModel(MemoryViewModel memory, GameBoosterViewModel booster)
     {
         Memory = memory;
         Booster = booster;
         Sections = [memory, Cpu, Gpu, booster];
-        _selected = memory;
+        Selected = memory;
     }
 
     public MemoryViewModel Memory { get; }
@@ -31,18 +31,17 @@ public sealed partial class ResourcesViewModel : ObservableObject
     public GpuFreeViewModel Gpu { get; } = new();
     public IReadOnlyList<PageSection> Sections { get; }
 
-    [ObservableProperty]
-    private PageSection _selected;
-
-    public void OnShown()
+    // The section list shows CPU and GPU use, so both keep reading that while the page is open.
+    public override void OnShown()
     {
+        base.OnShown();
         Cpu.Start();
         Gpu.Start();
-        Booster.OnShown();
     }
 
-    public void OnHidden()
+    public override void OnHidden()
     {
+        base.OnHidden();
         Cpu.Stop();
         Gpu.Stop();
     }
@@ -82,33 +81,62 @@ internal static class LoweredPriorities
     public static int Count => Original.Count;
 }
 
-public sealed class ResourceRow(
-    int id,
-    string name,
-    string? path,
-    string usage,
-    double usageValue,
-    long memory
-)
+/// <summary>
+///     One process. A row belongs to the same process for as long as it exists; only its numbers
+///     change, so a click or an open question about it can never end up at another process.
+/// </summary>
+public sealed partial class ResourceRow(int id, string name, string? path) : ObservableObject
 {
     public int Id { get; } = id;
     public string Name { get; } = name;
     public string Path { get; } = path ?? "";
-    public string Usage { get; } = usage;
-    public double UsageValue { get; } = usageValue;
-    public long Memory { get; } = memory;
     public bool IsProtected { get; } = ProcessControl.IsProtected(name);
     public bool CanAct => !IsProtected;
-    public bool IsLowered { get; } = LoweredPriorities.IsLowered(id);
     public bool CanLower => !IsProtected && !IsLowered;
-    public ImageSource? Icon => IconService.ForFile(path);
+    public ImageSource? Icon => IconService.ForFile(path, () => OnPropertyChanged(nameof(Icon)));
+
+    [ObservableProperty]
+    private string _usage = "";
+
+    [ObservableProperty]
+    private long _memory;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLower))]
+    private bool _isLowered;
 }
 
-/// <summary>Shared row actions for the CPU and GPU sections.</summary>
-public abstract partial class ProcessSection(string key, SymbolRegular icon)
-    : PageSection(key, icon)
+/// <summary>What the CPU and GPU sections share: the timer, the process rows and their actions.</summary>
+public abstract partial class ProcessSection : PageSection
 {
+    private const int MaxRows = 15;
+
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _sampling;
+
+    protected ProcessSection(string key, SymbolRegular icon)
+        : base(key, icon) => _timer.Tick += async (_, _) => await RefreshAsync();
+
+    /// <summary>Processes are measured only while the section is open; otherwise just the total.</summary>
+    protected bool IsOpen { get; private set; }
+
     public ObservableCollection<ResourceRow> Rows { get; } = [];
+
+    public void Start()
+    {
+        _timer.Start();
+        _ = RefreshAsync();
+    }
+
+    public void Stop() => _timer.Stop();
+
+    public override void OnShown()
+    {
+        IsOpen = true;
+        _ = RefreshAsync();
+    }
+
+    public override void OnHidden() => IsOpen = false;
 
     [ObservableProperty]
     private string _status = "";
@@ -117,9 +145,41 @@ public abstract partial class ProcessSection(string key, SymbolRegular icon)
     [NotifyCanExecuteChangedFor(nameof(FreeCommand))]
     private bool _isBusy;
 
-    protected abstract Task RefreshAsync();
+    protected abstract Task SampleAsync();
 
     protected abstract Task FreeAsync();
+
+    private async Task RefreshAsync()
+    {
+        if (_sampling)
+            return;
+        _sampling = true;
+        try
+        {
+            await SampleAsync();
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+
+    /// <summary>Shows the first processes of the list, busiest first, and leaves out Trevunix itself.</summary>
+    protected void ShowRows(
+        IEnumerable<(int Id, string Name, string? Path, double Percent, long Memory)> processes
+    ) =>
+        ListSync.Update(
+            Rows,
+            [.. processes.Where(p => p.Id != Environment.ProcessId).Take(MaxRows)],
+            (row, p) => row.Id == p.Id && row.Name == p.Name,
+            p => new ResourceRow(p.Id, p.Name, p.Path),
+            (row, p) =>
+            {
+                row.Usage = p.Percent.ToString("0.0", Tr.Culture) + "%";
+                row.Memory = p.Memory;
+                row.IsLowered = LoweredPriorities.IsLowered(p.Id);
+            }
+        );
 
     private bool CanFree => !IsBusy;
 
@@ -184,14 +244,10 @@ public sealed partial class CpuFreeViewModel()
     : ProcessSection("Cpu", SymbolRegular.DeveloperBoard24)
 {
     private const double HogPercent = 5;
-    private const int MaxRows = 15;
 
     private readonly SystemMonitor _monitor = new();
     private readonly ProcessSampler _sampler = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<ProcessSample> _last = [];
-    private bool _sampling;
-    private bool _started;
 
     [ObservableProperty]
     private double _cpuPercent;
@@ -202,19 +258,12 @@ public sealed partial class CpuFreeViewModel()
     [ObservableProperty]
     private string _cpuName = "";
 
-    public void Start()
+    public override void OnShown()
     {
-        if (!_started)
-        {
-            _started = true;
-            _timer.Tick += async (_, _) => await RefreshAsync();
+        base.OnShown();
+        if (CpuName.Length == 0)
             _ = LoadNameAsync();
-        }
-        _ = RefreshAsync();
-        _timer.Start();
     }
-
-    public void Stop() => _timer.Stop();
 
     private async Task LoadNameAsync()
     {
@@ -224,43 +273,21 @@ public sealed partial class CpuFreeViewModel()
             : "";
     }
 
-    protected override async Task RefreshAsync()
+    protected override async Task SampleAsync()
     {
-        if (_sampling)
+        CpuPercent = _monitor.SampleCpu();
+        CpuText = CpuPercent.ToString("0", Tr.Culture) + "%";
+        Badge = CpuText;
+        if (!IsOpen)
             return;
-        _sampling = true;
-        try
-        {
-            var (total, samples) = await Task.Run(() =>
-                (_monitor.Sample().CpuPercent, _sampler.Sample())
-            );
-            _last = samples;
-            CpuPercent = total;
-            CpuText = total.ToString("0", Tr.Culture) + "%";
-            Badge = CpuText;
 
-            Rows.Clear();
-            foreach (
-                var s in samples
-                    .Where(s => s.Name != "Idle" && s.Id != Environment.ProcessId)
-                    .OrderByDescending(s => s.CpuPercent)
-                    .Take(MaxRows)
-            )
-                Rows.Add(
-                    new ResourceRow(
-                        s.Id,
-                        s.Name,
-                        s.Path,
-                        s.CpuPercent.ToString("0.0", Tr.Culture) + "%",
-                        s.CpuPercent,
-                        s.MemoryBytes
-                    )
-                );
-        }
-        finally
-        {
-            _sampling = false;
-        }
+        _last = await Task.Run(_sampler.Sample);
+        ShowRows(
+            _last
+                .Where(s => s.Name != "Idle")
+                .OrderByDescending(s => s.CpuPercent)
+                .Select(s => (s.Id, s.Name, s.Path, s.CpuPercent, s.MemoryBytes))
+        );
     }
 
     protected override Task FreeAsync()
@@ -283,16 +310,14 @@ public sealed partial class GpuFreeViewModel() : ProcessSection("Gpu", SymbolReg
 {
     private const double BusyPercent = 1;
     private const long BusyMemory = 100L * 1024 * 1024;
-    private const int MaxRows = 15;
 
     private readonly GpuMonitor _monitor = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<GpuProcessSample> _last = [];
     private long _totalMemory;
-    private bool _sampling;
-    private bool _started;
+    private bool _checked;
 
-    public bool IsSupported { get; } = GpuMonitor.IsAvailable;
+    [ObservableProperty]
+    private bool _isSupported = true;
 
     [ObservableProperty]
     private double _gpuPercent;
@@ -309,21 +334,12 @@ public sealed partial class GpuFreeViewModel() : ProcessSection("Gpu", SymbolReg
     [ObservableProperty]
     private double _memoryPercent;
 
-    public void Start()
+    public override void OnShown()
     {
-        if (!IsSupported)
-            return;
-        if (!_started)
-        {
-            _started = true;
-            _timer.Tick += async (_, _) => await RefreshAsync();
+        base.OnShown();
+        if (_totalMemory == 0)
             _ = LoadNameAsync();
-        }
-        _ = RefreshAsync();
-        _timer.Start();
     }
-
-    public void Stop() => _timer.Stop();
 
     private async Task LoadNameAsync()
     {
@@ -333,53 +349,44 @@ public sealed partial class GpuFreeViewModel() : ProcessSection("Gpu", SymbolReg
         _totalMemory = gpu?.MemoryBytes ?? 0;
     }
 
-    protected override async Task RefreshAsync()
+    protected override async Task SampleAsync()
     {
-        if (_sampling)
+        if (!_checked)
+        {
+            // The first look at Windows' performance counters takes about half a second.
+            IsSupported = await Task.Run(() => GpuMonitor.IsAvailable);
+            _checked = true;
+        }
+        if (!IsSupported)
             return;
-        _sampling = true;
-        try
-        {
-            var sample = await Task.Run(_monitor.Sample);
-            _last = sample.Processes;
-            GpuPercent = sample.UsagePercent;
-            GpuText = sample.UsagePercent.ToString("0", Tr.Culture) + "%";
-            Badge = GpuText;
-            MemoryPercent =
-                _totalMemory > 0 ? Math.Min(100, 100d * sample.DedicatedBytes / _totalMemory) : 0;
-            MemoryText =
-                _totalMemory > 0
-                    ? Tr.Format(
-                        "Resources.Gpu.Memory",
-                        ByteSize.Format(sample.DedicatedBytes, Tr.Culture),
-                        ByteSize.Format(_totalMemory, Tr.Culture)
-                    )
-                    : ByteSize.Format(sample.DedicatedBytes, Tr.Culture);
 
-            Rows.Clear();
-            foreach (
-                var p in sample
-                    .Processes.Where(p => p.Id != Environment.ProcessId)
-                    .Where(p => p.UsagePercent >= 0.1 || p.DedicatedBytes >= 16L * 1024 * 1024)
-                    .OrderByDescending(p => p.UsagePercent)
-                    .ThenByDescending(p => p.DedicatedBytes)
-                    .Take(MaxRows)
-            )
-                Rows.Add(
-                    new ResourceRow(
-                        p.Id,
-                        p.Name,
-                        p.Path,
-                        p.UsagePercent.ToString("0.0", Tr.Culture) + "%",
-                        p.UsagePercent,
-                        p.DedicatedBytes
-                    )
-                );
-        }
-        finally
-        {
-            _sampling = false;
-        }
+        var sample = await Task.Run(_monitor.Sample);
+        _last = sample.Processes;
+        GpuPercent = sample.UsagePercent;
+        GpuText = sample.UsagePercent.ToString("0", Tr.Culture) + "%";
+        Badge = GpuText;
+        MemoryPercent =
+            _totalMemory > 0 ? Math.Min(100, 100d * sample.DedicatedBytes / _totalMemory) : 0;
+        MemoryText =
+            _totalMemory > 0
+                ? Tr.Format(
+                    "Resources.Gpu.Memory",
+                    ByteSize.Format(sample.DedicatedBytes, Tr.Culture),
+                    ByteSize.Format(_totalMemory, Tr.Culture)
+                )
+                : ByteSize.Format(sample.DedicatedBytes, Tr.Culture);
+        if (!IsOpen)
+            return;
+
+        ShowRows(
+            sample
+                .Processes.Where(p =>
+                    p.UsagePercent >= 0.1 || p.DedicatedBytes >= 16L * 1024 * 1024
+                )
+                .OrderByDescending(p => p.UsagePercent)
+                .ThenByDescending(p => p.DedicatedBytes)
+                .Select(p => (p.Id, p.Name, p.Path, p.UsagePercent, p.DedicatedBytes))
+        );
     }
 
     /// <summary>

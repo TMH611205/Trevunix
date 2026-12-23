@@ -47,7 +47,7 @@ public sealed partial class GameBoosterViewModel(AppSettings settings, SettingsS
     private bool CanStart => !IsBusy && !IsActive;
     private bool CanStop => !IsBusy && IsActive;
 
-    public void OnShown()
+    public override void OnShown()
     {
         if (Apps.Count == 0 && !IsActive && LoadCommand.CanExecute(null))
             LoadCommand.Execute(null);

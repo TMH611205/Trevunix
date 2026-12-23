@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Trevunix.Core.Maintenance;
+using Trevunix.Core.Performance;
 using Trevunix.Core.Tweaks;
 using Trevunix.Localization;
 using Trevunix.Services;
@@ -306,20 +306,9 @@ public sealed partial class OptimizeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void RestartExplorer()
+    private async Task RestartExplorer()
     {
-        foreach (var explorer in Process.GetProcessesByName("explorer"))
-        {
-            try
-            {
-                explorer.Kill();
-                explorer.WaitForExit(5000);
-            }
-            catch (Exception ex)
-                when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        }
-
-        Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+        await Task.Run(ProcessControl.RestartExplorer);
         NeedsExplorerRestart = false;
     }
 

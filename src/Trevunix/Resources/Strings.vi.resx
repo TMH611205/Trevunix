@@ -1064,7 +1064,7 @@
     <value>Xoá cả bộ nhớ đệm chờ (standby)</value>
   </data>
   <data name="Memory.Standby.Description" xml:space="preserve">
-    <value>Bỏ các tệp Windows đang giữ sẵn trong RAM. Giải phóng được nhiều hơn, nhưng ứng dụng mở tiếp theo có thể khởi động chậm hơn một chút.</value>
+    <value>Bỏ các tệp Windows đang giữ sẵn trong RAM. Giải phóng được nhiều hơn, nhưng ứng dụng mở tiếp theo có thể khởi động chậm hơn một chút. Chế độ tự động không làm việc này.</value>
   </data>
   <data name="Memory.Safety" xml:space="preserve">
     <value>An toàn: không đóng ứng dụng nào và không mất dữ liệu. Ứng dụng chuyển phần bộ nhớ chưa dùng ra tệp hoán đổi và lấy lại khi cần.</value>

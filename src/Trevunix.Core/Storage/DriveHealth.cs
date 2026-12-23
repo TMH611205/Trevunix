@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Trevunix.Core.SystemInfo;
 
 namespace Trevunix.Core.Storage;
 
@@ -36,7 +38,79 @@ public static class DriveHealth
         + "Hours=$r.PowerOnHours; ReadErr=$r.ReadErrorsTotal; WriteErr=$r.WriteErrorsTotal } } | "
         + "ConvertTo-Json -Compress";
 
+    /// <summary>What Windows calls the BusType codes, in order (Storage.types.ps1xml).</summary>
+    private static readonly string[] BusNames =
+    [
+        "Unknown",
+        "SCSI",
+        "ATAPI",
+        "ATA",
+        "1394",
+        "SSA",
+        "Fibre Channel",
+        "USB",
+        "RAID",
+        "iSCSI",
+        "SAS",
+        "SATA",
+        "SD",
+        "MMC",
+        "Virtual",
+        "File Backed Virtual",
+        "Spaces",
+        "NVMe",
+        "SCM",
+        "UFS",
+    ];
+
     public static async Task<IReadOnlyList<DiskHealth>> ReadAsync(CancellationToken ct = default)
+    {
+        // The same data as the script, without the seconds of CPU time PowerShell needs to start.
+        // The script is left for PCs where .NET cannot use WMI (see Wmi).
+        var disks = await Task.Run(ReadWmi, ct);
+        return disks.Count > 0 ? disks : await ReadPowerShellAsync(ct);
+    }
+
+    private static IReadOnlyList<DiskHealth> ReadWmi() =>
+        [
+            .. Wmi.Query("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
+                .Select(disk =>
+                {
+                    var counters = Wmi.Related(disk, "MSFT_StorageReliabilityCounter")
+                        .FirstOrDefault();
+                    return FromWmi(name => disk[name], name => counters?[name]);
+                }),
+        ];
+
+    internal static DiskHealth FromWmi(Func<string, object?> disk, Func<string, object?> counters)
+    {
+        static long? Number(object? value) =>
+            long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var number)
+                ? number
+                : null;
+
+        var bus = (int)(Number(disk("BusType")) ?? 0);
+        return new DiskHealth(
+            disk("FriendlyName") as string ?? "",
+            Number(disk("MediaType")) switch
+            {
+                3 => "HDD",
+                4 => "SSD",
+                5 => "SCM",
+                _ => "Unspecified",
+            },
+            bus < BusNames.Length ? BusNames[bus] : BusNames[0],
+            Number(disk("Size")) ?? 0,
+            ParseHealth(disk("HealthStatus")?.ToString() ?? ""),
+            (int?)Number(counters("Temperature")) is { } t and > 0 ? t : null,
+            (int?)Number(counters("Wear")),
+            Number(counters("PowerOnHours")),
+            Number(counters("ReadErrorsTotal")),
+            Number(counters("WriteErrorsTotal"))
+        );
+    }
+
+    private static async Task<IReadOnlyList<DiskHealth>> ReadPowerShellAsync(CancellationToken ct)
     {
         var info = new ProcessStartInfo("powershell.exe")
         {

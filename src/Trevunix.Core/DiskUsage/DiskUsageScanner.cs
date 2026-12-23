@@ -29,6 +29,9 @@ public sealed class DiskUsageScanner(DiskUsageScannerOptions? options = null)
 {
     private readonly DiskUsageScannerOptions _options = options ?? new();
 
+    /// <summary>Nested loops without a shared limit grew to some 80 threads and slowed the whole PC.</summary>
+    private static readonly int Threads = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
+
     private static readonly EnumerationOptions Enumeration = new()
     {
         IgnoreInaccessible = false,
@@ -141,8 +144,17 @@ public sealed class DiskUsageScanner(DiskUsageScannerOptions? options = null)
         {
             Parallel.ForEach(
                 subdirs,
-                new ParallelOptions { CancellationToken = state.Token },
-                child => ScanDirectory(child, depth + 1, state)
+                new ParallelOptions
+                {
+                    CancellationToken = state.Token,
+                    TaskScheduler = state.Scheduler,
+                },
+                child =>
+                {
+                    // Whatever else runs on the PC goes first. The thread pool puts this back.
+                    Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                    ScanDirectory(child, depth + 1, state);
+                }
             );
         }
         else
@@ -261,6 +273,13 @@ public sealed class DiskUsageScanner(DiskUsageScannerOptions? options = null)
         private long _threshold;
 
         public CancellationToken Token { get; } = token;
+
+        /// <summary>Shared by the nested loops, so they stay within <see cref="Threads"/> together.</summary>
+        public TaskScheduler Scheduler { get; } =
+            new ConcurrentExclusiveSchedulerPair(
+                TaskScheduler.Default,
+                Threads
+            ).ConcurrentScheduler;
 
         public ConcurrentDictionary<string, (long Size, long Count)> FileTypes { get; } =
             new(StringComparer.OrdinalIgnoreCase);

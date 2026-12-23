@@ -30,7 +30,7 @@ public sealed class HealthWatcher
 
     public HealthWatcher()
     {
-        // The disk check starts PowerShell; leave it until a minute after start-up.
+        // The disk check may start PowerShell; leave it until a minute after start-up.
         _disksAt = DateTime.Now - DiskEvery + TimeSpan.FromMinutes(1);
         _timer.Tick += async (_, _) => await CheckAsync();
         _timer.Start();

@@ -119,7 +119,6 @@
               Width="20"
               Height="20"
               Margin="0,0,12,0"
-              IsIndeterminate="True"
               Visibility="{Binding IsOptimizing, Converter={StaticResource VisibleWhen}}"
             />
             <ui:Button
@@ -221,7 +220,7 @@
         Orientation="Horizontal"
         Visibility="{Binding IsLoading, Converter={StaticResource VisibleWhen}}"
       >
-        <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True" />
+        <ui:ProgressRing Width="20" Height="20" />
         <TextBlock
           Margin="10,0,0,0"
           VerticalAlignment="Center"

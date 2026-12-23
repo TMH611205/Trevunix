@@ -245,7 +245,7 @@ public sealed partial class HistoryViewModel() : PageSection("History", SymbolRe
     [ObservableProperty]
     private string _total = "";
 
-    public void Refresh()
+    public override void OnShown()
     {
         var entries = new ActivityLog().Read();
         Rows.Clear();

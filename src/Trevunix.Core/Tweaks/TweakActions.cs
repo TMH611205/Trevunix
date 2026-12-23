@@ -303,6 +303,20 @@ public sealed class ScheduledTaskAction(string taskPath, bool enabled = false) :
 
     private bool? QueryEnabled()
     {
+        // Windows keeps every task as an XML file. Starting schtasks for each one took most of the
+        // time the Optimize page needed to load.
+        try
+        {
+            var file = Path.Combine(Environment.SystemDirectory, "Tasks") + TaskPath;
+            if (ParseEnabled(File.ReadAllText(file)) is { } enabled)
+                return enabled;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+
         var (code, output) = Run($"/Query /TN \"{TaskPath}\" /XML");
         return code == 0 ? ParseEnabled(output) : null;
     }

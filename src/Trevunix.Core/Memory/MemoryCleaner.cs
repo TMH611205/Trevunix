@@ -25,6 +25,11 @@ public sealed record MemoryCleanResult(
 /// </summary>
 public static class MemoryCleaner
 {
+    /// <summary>The shortest time between two automatic cleans.</summary>
+    public static TimeSpan MinCooldown { get; } = TimeSpan.FromMinutes(2);
+
+    private static readonly TimeSpan MaxCooldown = TimeSpan.FromMinutes(30);
+
     /// <summary>Thresholds the owner can pick for automatic cleaning, in percent of RAM in use.</summary>
     public static IReadOnlyList<int> AutoThresholds { get; } = [60, 65, 70, 75, 80, 85, 90];
 
@@ -40,10 +45,14 @@ public static class MemoryCleaner
         );
     }
 
-    public static MemoryCleanResult Clean(bool purgeStandby)
+    /// <param name="purgeStandby">Also drop the files Windows keeps cached in RAM.</param>
+    /// <param name="skipForeground">
+    ///     Leave the app in front alone, such as a game: it would stutter while its memory comes back.
+    /// </param>
+    public static MemoryCleanResult Clean(bool purgeStandby, bool skipForeground = false)
     {
         var before = Read().Available;
-        var trimmed = TrimWorkingSets();
+        var trimmed = TrimWorkingSets(skipForeground ? ForegroundProcessName() : null);
         var purged = purgeStandby && PurgeStandbyList();
         var after = Read().Available;
         return new MemoryCleanResult(before, after, trimmed, purged);
@@ -64,14 +73,43 @@ public static class MemoryCleaner
         && loadPercent >= threshold
         && (lastClean is not { } last || now - last >= cooldown);
 
-    private static int TrimWorkingSets()
+    /// <summary>
+    ///     How long to wait after an automatic clean. When memory filled up again right after the
+    ///     previous one, the apps need it, and taking it away every two minutes only makes the PC
+    ///     read it back: the wait doubles, up to half an hour.
+    /// </summary>
+    public static TimeSpan NextCooldown(TimeSpan current, TimeSpan? sinceLastClean)
+    {
+        if (sinceLastClean is not { } since || since >= current * 2)
+            return MinCooldown;
+        return current * 2 < MaxCooldown ? current * 2 : MaxCooldown;
+    }
+
+    /// <summary>By name, because browsers and many games spread over several processes.</summary>
+    private static string? ForegroundProcessName()
+    {
+        // shortcut: a Store app shows as ApplicationFrameHost here, so its own memory is still
+        // trimmed; look up the process of its inner window if such an app is seen to stutter.
+        try
+        {
+            GetWindowThreadProcessId(GetForegroundWindow(), out var id);
+            using var process = Process.GetProcessById(id);
+            return process.ProcessName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static int TrimWorkingSets(string? skipName)
     {
         var count = 0;
         foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
-                if (process.Id is 0 or 4)
+                if (process.Id is 0 or 4 || process.ProcessName == skipName)
                     continue;
 
                 var handle = OpenProcess(
@@ -184,6 +222,12 @@ public static class MemoryCleaner
 
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
 
     [DllImport("psapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -118,6 +118,27 @@ public class CleanupEngineTests
     }
 
     [Fact]
+    public void Clean_FolderYoungerThanMinAge_IsKept()
+    {
+        using var tree = new TempTree();
+        var fresh = tree.Folder("temp/fresh");
+        var old = tree.Folder("temp/old");
+        var now = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+        Directory.SetCreationTimeUtc(fresh, now.AddHours(-2));
+        Directory.SetCreationTimeUtc(old, now.AddDays(-3));
+        var source = new CleanupSource(
+            Path.Combine(tree.Root, "temp"),
+            MinAge: TimeSpan.FromDays(1)
+        );
+        var engine = new CleanupEngine(() => now);
+
+        engine.Clean([engine.Scan(Target(source), Ct)], null, Ct);
+
+        Assert.True(Directory.Exists(fresh));
+        Assert.False(Directory.Exists(old));
+    }
+
+    [Fact]
     public void Clean_ReadOnlyFile_IsDeleted()
     {
         using var tree = new TempTree();

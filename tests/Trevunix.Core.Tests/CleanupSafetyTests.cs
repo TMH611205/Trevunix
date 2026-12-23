@@ -120,6 +120,26 @@ public class CleanupSafetyTests
     }
 
     [Fact]
+    public void Scan_DllsOfSingleFilePrograms_AreLeftAlone()
+    {
+        using var tree = new TempTree();
+        tree.File(@"temp\.net\SomeApp\abc123=\native.dll", 500);
+        var junk = tree.File(@"temp\junk.tmp", 100);
+        var engine = new CleanupEngine(safety: new CleanupSafety([], []));
+        var target = new CleanupTarget(
+            "Test",
+            CleanupGroup.System,
+            true,
+            [new CleanupSource(Path.Combine(tree.Root, "temp"))]
+        );
+
+        var scan = engine.Scan(target, Ct);
+
+        Assert.Equal([junk], scan.Files.Select(f => f.Path));
+        Assert.Equal(0, scan.KeptFiles);
+    }
+
+    [Fact]
     public void Scan_SystemAttributeFile_IsKept()
     {
         using var tree = new TempTree();

@@ -4,13 +4,16 @@ namespace Trevunix.Core.Cleanup;
 
 public sealed record FoundFile(string Path, long Size);
 
+/// <summary>A cleaned folder whose empty subfolders go too, except those made after <see cref="Before"/>.</summary>
+public sealed record CleanedRoot(string Path, DateTime Before);
+
 /// <summary>What a scan found for one target. Cleaning deletes exactly these files.</summary>
 public sealed class TargetScan
 {
     internal TargetScan(
         CleanupTarget target,
         List<FoundFile> files,
-        List<string> roots,
+        List<CleanedRoot> roots,
         long keptFiles = 0,
         int registryValues = 0
     )
@@ -38,7 +41,7 @@ public sealed class TargetScan
 
     public CleanupTarget Target { get; }
     public IReadOnlyList<FoundFile> Files { get; }
-    public IReadOnlyList<string> Roots { get; }
+    public IReadOnlyList<CleanedRoot> Roots { get; }
     public long Size { get; }
     public long Count { get; }
 
@@ -58,6 +61,9 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
 {
     private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
     private readonly CleanupSafety _safety = safety ?? new CleanupSafety();
+
+    /// <summary>All targets at once kept the disk too busy for anything else.</summary>
+    public const int ScansAtOnce = 4;
 
     /// <summary>Deleting is mostly waiting on the file system, so a few threads overlap well.</summary>
     private static readonly int DeleteThreads = Math.Clamp(Environment.ProcessorCount, 2, 8);
@@ -87,6 +93,7 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
                 targets
                     .AsParallel()
                     .AsOrdered()
+                    .WithDegreeOfParallelism(ScansAtOnce)
                     .WithCancellation(cancellationToken)
                     .Select(t => Scan(t, cancellationToken))
                     .ToList(),
@@ -103,7 +110,7 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<FoundFile>();
-        var roots = new List<string>();
+        var roots = new List<CleanedRoot>();
         var now = _utcNow();
         long kept = 0;
 
@@ -117,7 +124,7 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
                 if (!_safety.IsSafeRoot(root, singleFile))
                     continue;
                 if (source.RemoveEmptyFolders)
-                    roots.Add(root);
+                    roots.Add(new CleanedRoot(root, now - (source.MinAge ?? TimeSpan.Zero)));
 
                 IEnumerable<FileInfo> found;
                 try
@@ -137,6 +144,8 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
                 {
                     // Belt and braces: never leave the folder we were asked to clean.
                     if (!file.FullName.StartsWith(inside, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (CleanupSafety.IsUnpackedProgram(file))
                         continue;
                     if (_safety.IsProtectedFile(file))
                     {
@@ -342,13 +351,17 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
         }
     }
 
-    /// <summary>Deletes empty subfolders below <paramref name="root"/>; the root itself stays.</summary>
-    private static void RemoveEmptyFolders(string root)
+    /// <summary>
+    ///     Deletes empty subfolders below <paramref name="root"/>; the root itself stays, and so does
+    ///     a folder a program just made to fill in a moment. Goes by the time a folder was made:
+    ///     deleting the files in it changes its last write time.
+    /// </summary>
+    private static void RemoveEmptyFolders(CleanedRoot root)
     {
         List<string> dirs;
         try
         {
-            dirs = Directory.EnumerateDirectories(root, "*", Deep).ToList();
+            dirs = Directory.EnumerateDirectories(root.Path, "*", Deep).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -360,7 +373,10 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
         {
             try
             {
-                if (!Directory.EnumerateFileSystemEntries(dir).Any())
+                if (
+                    Directory.GetCreationTimeUtc(dir) <= root.Before
+                    && !Directory.EnumerateFileSystemEntries(dir).Any()
+                )
                     Directory.Delete(dir);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

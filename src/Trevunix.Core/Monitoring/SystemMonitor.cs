@@ -35,7 +35,8 @@ public sealed class SystemMonitor
         return new SystemSample(cpu, used, total, receive, send);
     }
 
-    private double SampleCpu()
+    /// <summary>Just the CPU, which costs next to nothing; the network part asks every adapter.</summary>
+    public double SampleCpu()
     {
         if (!GetSystemTimes(out var idleTime, out var kernelTime, out var userTime))
             return 0;

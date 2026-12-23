@@ -6,8 +6,6 @@
   xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
   xmlns:views="clr-namespace:Trevunix.Views"
   xmlns:vm="clr-namespace:Trevunix.ViewModels"
-  Loaded="OnLoaded"
-  Unloaded="OnUnloaded"
 >
   <UserControl.Resources>
     <!-- One process row with its actions, shared by the CPU and GPU sections. -->
@@ -302,7 +300,6 @@
                   Width="20"
                   Height="20"
                   Margin="0,0,12,0"
-                  IsIndeterminate="True"
                   Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"
                 />
                 <ui:Button
@@ -373,39 +370,37 @@
             </StackPanel>
           </DockPanel>
         </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding Apps}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border Margin="0,0,0,6" Padding="14,10" Style="{StaticResource Panel}">
-                  <DockPanel>
-                    <TextBlock
-                      Margin="12,0,0,0"
-                      VerticalAlignment="Center"
-                      DockPanel.Dock="Right"
-                      Style="{StaticResource Muted}"
-                      Text="{Binding MemoryText}"
-                    />
-                    <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}">
-                      <StackPanel>
-                        <TextBlock
-                          FontWeight="SemiBold"
-                          Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                          Text="{Binding Name}"
-                        />
-                        <TextBlock
-                          FontSize="11"
-                          Style="{StaticResource Muted}"
-                          Text="{Binding Path}"
-                        />
-                      </StackPanel>
-                    </CheckBox>
-                  </DockPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Apps}" Style="{StaticResource VirtualList}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,0,6" Padding="14,10" Style="{StaticResource Panel}">
+                <DockPanel>
+                  <TextBlock
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right"
+                    Style="{StaticResource Muted}"
+                    Text="{Binding MemoryText}"
+                  />
+                  <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}">
+                    <StackPanel>
+                      <TextBlock
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                        Text="{Binding Name}"
+                      />
+                      <TextBlock
+                        FontSize="11"
+                        Style="{StaticResource Muted}"
+                        Text="{Binding Path}"
+                      />
+                    </StackPanel>
+                  </CheckBox>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </DockPanel>
     </DataTemplate>
   </UserControl.Resources>

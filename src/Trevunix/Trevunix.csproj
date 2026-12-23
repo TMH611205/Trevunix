@@ -13,6 +13,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- CET shadow stacks need an API missing on Windows 10; keep Windows 10 working. -->
     <CETCompat>false</CETCompat>
+    <!-- The app speaks these two; the other languages of WPF's own texts only make the exe bigger. -->
+    <SatelliteResourceLanguages>en;vi</SatelliteResourceLanguages>
   </PropertyGroup>
   <!-- build.cmd sets LocalBuild so a hand-built exe never replaces itself with the public release. -->
   <PropertyGroup Condition="'$(LocalBuild)' == 'true'">

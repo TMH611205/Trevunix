@@ -45,6 +45,40 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- Spins only while on screen: a hidden ring kept redrawing, even with the app in the tray. -->
+  <Style TargetType="ui:ProgressRing" BasedOn="{StaticResource {x:Type ui:ProgressRing}}">
+    <Setter
+      Property="IsIndeterminate"
+      Value="{Binding IsVisible, RelativeSource={RelativeSource Self}}"
+    />
+  </Style>
+
+  <!--
+    A list that builds only the rows in view; one inside a ScrollViewer builds them all, which froze
+    the window for long lists. It scrolls by itself, so it must not sit in a ScrollViewer.
+  -->
+  <Style x:Key="VirtualList" TargetType="ItemsControl">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ItemsControl">
+          <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter />
+          </ScrollViewer>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Sidebar navigation entries. -->
   <Style x:Key="NavList" TargetType="ListBox">
     <Setter Property="Background" Value="Transparent" />

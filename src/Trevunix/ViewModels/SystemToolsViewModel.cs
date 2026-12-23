@@ -19,8 +19,8 @@ using Wpf.Ui.Controls;
 
 namespace Trevunix.ViewModels;
 
-/// <summary>Hosts the utility sections. Timers run only while the page is on screen.</summary>
-public sealed partial class SystemToolsViewModel : ObservableObject
+/// <summary>Hosts the utility sections. Each loads its data when it is opened.</summary>
+public sealed class SystemToolsViewModel : SectionPage
 {
     public SystemToolsViewModel(MainViewModel main)
     {
@@ -47,7 +47,7 @@ public sealed partial class SystemToolsViewModel : ObservableObject
             Report,
             History,
         ];
-        _selected = SpeedTest;
+        Selected = SpeedTest;
     }
 
     public SpeedTestViewModel SpeedTest { get; } = new();
@@ -72,31 +72,9 @@ public sealed partial class SystemToolsViewModel : ObservableObject
     public DrivesViewModel Drives { get; } = new();
     public BatteryViewModel Battery { get; } = new();
     public IReadOnlyList<PageSection> Sections { get; }
-
-    [ObservableProperty]
-    private PageSection _selected;
-
-    public void OnShown()
-    {
-        Monitor.Start();
-        Processes.Start();
-        Dns.Refresh();
-        Battery.OnShown();
-        History.Refresh();
-        WindowsUpdate.Refresh();
-        _ = RestorePoints.RefreshAsync();
-        _ = Firewall.RefreshAsync();
-        _ = ContextMenu.RefreshAsync();
-    }
-
-    public void OnHidden()
-    {
-        Monitor.Stop();
-        Processes.Stop();
-    }
 }
 
-public sealed partial class MonitorViewModel() : PageSection("Monitor", SymbolRegular.Pulse24)
+public sealed partial class MonitorViewModel : PageSection
 {
     private const int HistoryLength = 60;
     private const double ChartWidth = 300;
@@ -106,8 +84,11 @@ public sealed partial class MonitorViewModel() : PageSection("Monitor", SymbolRe
     private readonly Queue<double> _cpu = new();
     private readonly Queue<double> _memory = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _sampling;
 
-    private bool _hooked;
+    public MonitorViewModel()
+        : base("Monitor", SymbolRegular.Pulse24) =>
+        _timer.Tick += async (_, _) => await RefreshAsync();
 
     [ObservableProperty]
     private double _cpuPercent;
@@ -130,22 +111,31 @@ public sealed partial class MonitorViewModel() : PageSection("Monitor", SymbolRe
     [ObservableProperty]
     private PointCollection _memoryHistory = [];
 
-    public void Start()
+    public override void OnShown()
     {
-        if (!_hooked)
-        {
-            _hooked = true;
-            _timer.Tick += (_, _) => Tick();
-        }
-        Tick();
+        _ = RefreshAsync();
         _timer.Start();
     }
 
-    public void Stop() => _timer.Stop();
+    public override void OnHidden() => _timer.Stop();
 
-    private void Tick()
+    private async Task RefreshAsync()
     {
-        var s = _monitor.Sample();
+        if (_sampling)
+            return;
+        _sampling = true;
+        try
+        {
+            Show(await Task.Run(_monitor.Sample));
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+
+    private void Show(SystemSample s)
+    {
         CpuPercent = s.CpuPercent;
         MemoryPercent = s.MemoryPercent;
         CpuText = s.CpuPercent.ToString("0", Tr.Culture) + "%";
@@ -183,16 +173,20 @@ public sealed partial class MonitorViewModel() : PageSection("Monitor", SymbolRe
     }
 }
 
-public sealed class ProcessRow(ProcessSample sample)
+/// <summary>One process; the row stays with it and only its latest numbers change.</summary>
+public sealed partial class ProcessRow(ProcessSample sample) : ObservableObject
 {
-    public ProcessSample Sample { get; } = sample;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Memory), nameof(Cpu))]
+    private ProcessSample _sample = sample;
+
     public string Name => Sample.Name;
     public int Id => Sample.Id;
     public long Memory => Sample.MemoryBytes;
     public string Cpu => Sample.CpuPercent.ToString("0.0", Tr.Culture) + "%";
-    public double CpuValue => Sample.CpuPercent;
     public string Path => Sample.Path ?? "";
-    public ImageSource? Icon => IconService.ForFile(Sample.Path);
+    public ImageSource? Icon =>
+        IconService.ForFile(Sample.Path, () => OnPropertyChanged(nameof(Icon)));
 }
 
 public sealed partial class ProcessesViewModel : PageSection
@@ -225,13 +219,13 @@ public sealed partial class ProcessesViewModel : PageSection
 
     partial void OnSearchChanged(string value) => View.Refresh();
 
-    public void Start()
+    public override void OnShown()
     {
         _ = RefreshAsync();
         _timer.Start();
     }
 
-    public void Stop() => _timer.Stop();
+    public override void OnHidden() => _timer.Stop();
 
     private async Task RefreshAsync()
     {
@@ -241,11 +235,13 @@ public sealed partial class ProcessesViewModel : PageSection
         try
         {
             var samples = await Task.Run(_sampler.Sample);
-            var selectedId = Selected?.Id;
-            Rows.Clear();
-            foreach (var sample in samples.OrderByDescending(s => s.MemoryBytes))
-                Rows.Add(new ProcessRow(sample));
-            Selected = Rows.FirstOrDefault(r => r.Id == selectedId);
+            ListSync.Update(
+                Rows,
+                [.. samples.OrderByDescending(s => s.MemoryBytes)],
+                (row, s) => row.Id == s.Id && row.Name == s.Name,
+                s => new ProcessRow(s),
+                (row, s) => row.Sample = s
+            );
             Count = Tr.Format("Processes.Count", Rows.Count);
         }
         finally
@@ -408,7 +404,9 @@ public sealed partial class DnsViewModel() : PageSection("Dns", SymbolRegular.Gl
     [ObservableProperty]
     private string _status = "";
 
-    public void Refresh()
+    public override void OnShown() => Refresh();
+
+    private void Refresh()
     {
         var adapters = DnsManager.ActiveAdapters();
         Adapters.Clear();

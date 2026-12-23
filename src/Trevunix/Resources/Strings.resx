@@ -1064,7 +1064,7 @@
     <value>Also clear the standby cache</value>
   </data>
   <data name="Memory.Standby.Description" xml:space="preserve">
-    <value>Drops cached files Windows kept in RAM. Frees much more, but apps you open next may start a little slower.</value>
+    <value>Drops cached files Windows kept in RAM. Frees much more, but apps you open next may start a little slower. Automatic cleaning never does this.</value>
   </data>
   <data name="Memory.Safety" xml:space="preserve">
     <value>Safe: no app is closed and no data is lost. Apps move unused memory to the page file and get it back when they need it.</value>

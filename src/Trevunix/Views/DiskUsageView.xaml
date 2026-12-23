@@ -158,7 +158,7 @@
       Visibility="{Binding IsScanning, Converter={StaticResource VisibleWhen}}"
     >
       <DockPanel>
-        <ui:ProgressRing Width="40" Height="40" DockPanel.Dock="Left" IsIndeterminate="True" />
+        <ui:ProgressRing Width="40" Height="40" DockPanel.Dock="Left" />
         <ui:Button
           Margin="16,0,0,0"
           Command="{Binding StopCommand}"
@@ -246,15 +246,15 @@
                 Text="{Binding Current.FullPath}"
               />
             </DockPanel>
-            <ListView
+            <ui:ListView
               x:Name="FolderList"
               ContextMenu="{StaticResource RowMenu}"
               ItemsSource="{Binding Rows}"
               MouseDoubleClick="OnRowDoubleClick"
               SelectionMode="Single"
             >
-              <ListView.View>
-                <GridView>
+              <ui:ListView.View>
+                <ui:GridView>
                   <GridViewColumn
                     Width="380"
                     CellTemplate="{StaticResource NameCell}"
@@ -272,7 +272,7 @@
                   />
                   <GridViewColumn
                     Width="90"
-                    DisplayMemberBinding="{Binding Files, StringFormat=N0}"
+                    DisplayMemberBinding="{Binding Files, StringFormat=N0, ConverterCulture={x:Static l:Tr.Culture}}"
                     Header="{l:T Disk.Col.Files}"
                   />
                   <GridViewColumn
@@ -280,22 +280,22 @@
                     DisplayMemberBinding="{Binding Modified}"
                     Header="{l:T Disk.Col.Modified}"
                   />
-                </GridView>
-              </ListView.View>
-            </ListView>
+                </ui:GridView>
+              </ui:ListView.View>
+            </ui:ListView>
           </DockPanel>
         </TabItem>
 
         <TabItem Header="{l:T Disk.Tab.LargestFiles}">
-          <ListView
+          <ui:ListView
             Margin="0,10,0,0"
             ContextMenu="{StaticResource RowMenu}"
             ItemsSource="{Binding LargestFiles}"
             MouseDoubleClick="OnRowDoubleClick"
             SelectionMode="Single"
           >
-            <ListView.View>
-              <GridView>
+            <ui:ListView.View>
+              <ui:GridView>
                 <GridViewColumn
                   Width="300"
                   CellTemplate="{StaticResource NameCell}"
@@ -316,15 +316,15 @@
                   DisplayMemberBinding="{Binding Modified}"
                   Header="{l:T Disk.Col.Modified}"
                 />
-              </GridView>
-            </ListView.View>
-          </ListView>
+              </ui:GridView>
+            </ui:ListView.View>
+          </ui:ListView>
         </TabItem>
 
         <TabItem Header="{l:T Disk.Tab.FileTypes}">
-          <ListView Margin="0,10,0,0" ItemsSource="{Binding FileTypes}">
-            <ListView.View>
-              <GridView>
+          <ui:ListView Margin="0,10,0,0" ItemsSource="{Binding FileTypes}">
+            <ui:ListView.View>
+              <ui:GridView>
                 <GridViewColumn
                   Width="220"
                   CellTemplate="{StaticResource NameCell}"
@@ -342,12 +342,12 @@
                 />
                 <GridViewColumn
                   Width="110"
-                  DisplayMemberBinding="{Binding Files, StringFormat=N0}"
+                  DisplayMemberBinding="{Binding Files, StringFormat=N0, ConverterCulture={x:Static l:Tr.Culture}}"
                   Header="{l:T Disk.Col.Files}"
                 />
-              </GridView>
-            </ListView.View>
-          </ListView>
+              </ui:GridView>
+            </ui:ListView.View>
+          </ui:ListView>
         </TabItem>
       </TabControl>
     </Grid>

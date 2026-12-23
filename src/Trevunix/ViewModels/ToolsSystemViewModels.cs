@@ -4,6 +4,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Trevunix.Core.Network;
+using Trevunix.Core.Performance;
 using Trevunix.Core.Recovery;
 using Trevunix.Core.Tweaks;
 using Trevunix.Core.Updates;
@@ -13,11 +14,12 @@ using Wpf.Ui.Controls;
 
 namespace Trevunix.ViewModels;
 
-public sealed class BlockedAppRow(BlockedApp app)
+public sealed class BlockedAppRow(BlockedApp app) : ObservableObject
 {
     public string Path { get; } = app.Path;
     public string Name { get; } = System.IO.Path.GetFileName(app.Path);
-    public System.Windows.Media.ImageSource? Icon => IconService.ForFile(app.Path);
+    public System.Windows.Media.ImageSource? Icon =>
+        IconService.ForFile(app.Path, () => OnPropertyChanged(nameof(Icon)));
 }
 
 public sealed partial class FirewallViewModel()
@@ -28,7 +30,9 @@ public sealed partial class FirewallViewModel()
     [ObservableProperty]
     private string _status = "";
 
-    public async Task RefreshAsync()
+    public override void OnShown() => _ = RefreshAsync();
+
+    private async Task RefreshAsync()
     {
         try
         {
@@ -124,29 +128,21 @@ public sealed partial class ContextMenuViewModel()
 {
     public ObservableCollection<ContextMenuRow> Rows { get; } = [];
 
-    public async Task RefreshAsync()
+    public override void OnShown() => _ = RefreshAsync();
+
+    private async Task RefreshAsync()
     {
         var entries = await Task.Run(ContextMenu.List);
+        // Nothing new: keep the rows, and with them the scroll position.
+        if (entries.SequenceEqual(Rows.Select(r => r.Entry)))
+            return;
         Rows.Clear();
         foreach (var entry in entries)
             Rows.Add(new ContextMenuRow(entry));
     }
 
     [RelayCommand]
-    private static void RestartExplorer()
-    {
-        foreach (var explorer in Process.GetProcessesByName("explorer"))
-        {
-            try
-            {
-                explorer.Kill();
-                explorer.WaitForExit(5000);
-            }
-            catch (Exception ex)
-                when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        }
-        Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
-    }
+    private static Task RestartExplorer() => Task.Run(ProcessControl.RestartExplorer);
 }
 
 public sealed record RestorePointRow(RestorePointInfo Point)
@@ -181,7 +177,9 @@ public sealed partial class RestorePointsViewModel()
 
     private bool CanAct => !IsBusy;
 
-    public async Task RefreshAsync()
+    public override void OnShown() => _ = RefreshAsync();
+
+    private async Task RefreshAsync()
     {
         var points = await Task.Run(RestorePoints.List);
         Points.Clear();
@@ -266,7 +264,9 @@ public sealed partial class WindowsUpdateViewModel()
     [ObservableProperty]
     private string _status = "";
 
-    public void Refresh()
+    public override void OnShown() => Refresh();
+
+    private void Refresh()
     {
         Status = _pause.PausedUntil(DateTime.UtcNow) is { } until
             ? Tr.Format("WindowsUpdate.PausedUntil", until.ToLocalTime().ToString("D", Tr.Culture))

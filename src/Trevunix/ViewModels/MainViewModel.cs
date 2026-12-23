@@ -84,7 +84,33 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CurrentPage))]
     private NavItem _selected;
 
-    public object CurrentPage => Selected.Page;
+    /// <summary>Null until the window is first shown: a start straight to the tray builds no page.</summary>
+    public object? CurrentPage => _onScreen || Selected.IsCreated ? Selected.Page : null;
+
+    private bool _onScreen;
+
+    /// <summary>Whether the window can be seen; pages measure nothing in the tray or when minimized.</summary>
+    public void SetOnScreen(bool onScreen)
+    {
+        if (onScreen == _onScreen)
+            return;
+        _onScreen = onScreen;
+        OnPropertyChanged(nameof(CurrentPage));
+        if (CurrentPage is not SectionPage page)
+            return;
+        if (onScreen)
+            page.OnShown();
+        else
+            page.OnHidden();
+    }
+
+    partial void OnSelectedChanged(NavItem? oldValue, NavItem newValue)
+    {
+        if (!_onScreen)
+            return;
+        (oldValue?.Page as SectionPage)?.OnHidden();
+        (newValue.Page as SectionPage)?.OnShown();
+    }
 
     public void Navigate(NavItem item) => Selected = item;
 
@@ -128,7 +154,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void OpenDiskUsage(string? rootPath)
     {
-        Selected = Items.First(i => ReferenceEquals(i.Page, DiskUsage));
+        Selected = Items.First(i => i.Title == Tr.Get("Nav.DiskUsage"));
         if (rootPath is not null)
             _ = DiskUsage.ScanAsync(rootPath);
     }

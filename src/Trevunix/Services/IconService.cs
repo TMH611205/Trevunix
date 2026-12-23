@@ -10,29 +10,58 @@ namespace Trevunix.Services;
 
 /// <summary>
 ///     The icon Windows shows for a file (exe, shortcut, ...) and Store app logos, cached by path.
-///     Returns null when there is nothing to show, so the view can fall back to a symbol.
+///     The first ask returns null, so the view falls back to a symbol, and reads the icon in the
+///     background: reading dozens of them from disk on the UI thread froze the window.
+///     <c>loaded</c> then runs on the calling (UI) thread, unless there is no icon to show.
 /// </summary>
 public static class IconService
 {
     private const uint ShgfiIcon = 0x100;
     private const uint ShgfiLargeIcon = 0x0;
 
-    private static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(
+    private static readonly ConcurrentDictionary<string, Task<ImageSource?>> Cache = new(
         StringComparer.OrdinalIgnoreCase
     );
 
-    public static ImageSource? ForFile(string? path)
+    // One at a time: asked by several threads at once, the shell returns no icon for some files.
+    private static readonly TaskScheduler OneAtATime =
+        new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
+
+    public static ImageSource? ForFile(string? path, Action loaded) =>
+        Get("file:", path, LoadShellIcon, loaded);
+
+    public static ImageSource? ForImage(string? path, Action loaded) =>
+        Get("image:", path, LoadImage, loaded);
+
+    private static ImageSource? Get(
+        string kind,
+        string? path,
+        Func<string, ImageSource?> load,
+        Action loaded
+    )
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path))
             return null;
-        return Cache.GetOrAdd("file:" + path, _ => LoadShellIcon(path));
+        var image = Cache.GetOrAdd(
+            kind + path,
+            _ =>
+                Task.Factory.StartNew(
+                    () => File.Exists(path) ? load(path) : null,
+                    CancellationToken.None,
+                    TaskCreationOptions.None,
+                    OneAtATime
+                )
+        );
+        if (image.IsCompletedSuccessfully)
+            return image.Result;
+        _ = TellAsync(image, loaded);
+        return null;
     }
 
-    public static ImageSource? ForImage(string? path)
+    private static async Task TellAsync(Task<ImageSource?> image, Action loaded)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return null;
-        return Cache.GetOrAdd("image:" + path, _ => LoadImage(path));
+        if (await image is not null)
+            loaded();
     }
 
     private static ImageSource? LoadShellIcon(string path)

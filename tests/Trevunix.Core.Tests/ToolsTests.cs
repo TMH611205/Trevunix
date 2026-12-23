@@ -83,6 +83,16 @@ public class LineAssemblerTests
     }
 
     [Fact]
+    public void Run_Utf8Output_KeepsEveryLetter()
+    {
+        using var tree = new TempTree();
+        var file = Path.Combine(tree.Root, "names.txt");
+        File.WriteAllText(file, "Cốc Cốc 日本");
+
+        Assert.Equal("Cốc Cốc 日本", CommandRunner.Run("cmd.exe", "/c", "type", file).Output);
+    }
+
+    [Fact]
     public void RepairCatalog_IdsUnique()
     {
         var ids = RepairCatalog.All.Select(c => c.Id).ToList();
@@ -178,6 +188,62 @@ public class DriveHealthTests
         Assert.Equal(2, disk.WearPercent);
         Assert.Equal(259, disk.PowerOnHours);
         Assert.Null(disk.WriteErrors);
+    }
+
+    [Fact]
+    public void FromWmi_NamesTheCodesLikeWindowsDoes()
+    {
+        var disk = new Dictionary<string, object?>
+        {
+            ["FriendlyName"] = "Fast SSD",
+            ["MediaType"] = (ushort)4,
+            ["BusType"] = (ushort)17,
+            ["Size"] = 1024209543168UL,
+            ["HealthStatus"] = (ushort)1,
+        };
+        var counters = new Dictionary<string, object?>
+        {
+            ["Temperature"] = (byte)28,
+            ["Wear"] = (byte)0,
+            ["PowerOnHours"] = 976U,
+            ["ReadErrorsTotal"] = null,
+        };
+
+        Assert.Equal(
+            new DiskHealth(
+                "Fast SSD",
+                "SSD",
+                "NVMe",
+                1024209543168,
+                HealthState.Warning,
+                28,
+                0,
+                976,
+                null,
+                null
+            ),
+            DriveHealth.FromWmi(
+                name => disk.GetValueOrDefault(name),
+                name => counters.GetValueOrDefault(name)
+            )
+        );
+    }
+
+    [Fact]
+    public void FromWmi_NoCountersAndUnknownCodes_StillLists()
+    {
+        var disk = new Dictionary<string, object?>
+        {
+            ["FriendlyName"] = "USB stick",
+            ["MediaType"] = (ushort)0,
+            ["BusType"] = (ushort)99,
+        };
+
+        var health = DriveHealth.FromWmi(name => disk.GetValueOrDefault(name), _ => null);
+
+        Assert.Equal(("Unspecified", "Unknown"), (health.MediaType, health.BusType));
+        Assert.Equal(HealthState.Unknown, health.Health);
+        Assert.Null(health.TemperatureC);
     }
 
     [Fact]

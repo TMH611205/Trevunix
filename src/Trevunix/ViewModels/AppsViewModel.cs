@@ -26,7 +26,8 @@ public sealed partial class StartupItem(StartupEntry entry, StartupImpactLevel i
     public string Name => Entry.Name;
     public string Command => Entry.Command;
     public string Publisher => Entry.Publisher ?? Tr.Get("Startup.UnknownPublisher");
-    public ImageSource? Icon => IconService.ForFile(Entry.FilePath);
+    public ImageSource? Icon =>
+        IconService.ForFile(Entry.FilePath, () => OnPropertyChanged(nameof(Icon)));
 
     public string Scope =>
         Entry.Source switch
@@ -57,7 +58,8 @@ public sealed partial class StoreAppItem(StoreApp app) : ObservableObject
     public string DisplayName => App.DisplayName;
     public string Details => $"{App.Name} · {App.Publisher} · {App.Version}";
     public bool Suggested => App.Suggested;
-    public ImageSource? Logo => IconService.ForImage(App.LogoPath);
+    public ImageSource? Logo =>
+        IconService.ForImage(App.LogoPath, () => OnPropertyChanged(nameof(Logo)));
 
     [ObservableProperty]
     private bool _isSelected;
@@ -72,7 +74,7 @@ public sealed partial class AppsViewModel : ObservableObject
         Programs = new ProgramsViewModel(restorePoints);
         StoreView = CollectionViewSource.GetDefaultView(StoreItems);
         StoreView.Filter = FilterApp;
-        LoadStartup();
+        _ = LoadStartupAsync();
         Programs.OnShown();
         _ = Autoruns.RefreshAsync();
     }
@@ -119,18 +121,25 @@ public sealed partial class AppsViewModel : ObservableObject
     partial void OnSearchChanged(string value) => StoreView.Refresh();
 
     [RelayCommand]
-    private void LoadStartup()
+    private async Task LoadStartupAsync()
     {
-        StartupItems.Clear();
-        var impacts = StartupImpact.Read();
-        foreach (var entry in _startup.List())
+        // Reads the registry, the startup folders and every program's file details.
+        var items = await Task.Run(() =>
         {
-            var impact =
-                entry.FilePath is { } path && impacts.TryGetValue(path, out var level)
-                    ? level
-                    : StartupImpactLevel.NotMeasured;
-            StartupItems.Add(new StartupItem(entry, impact));
-        }
+            var impacts = StartupImpact.Read();
+            return _startup
+                .List()
+                .Select(entry => new StartupItem(
+                    entry,
+                    entry.FilePath is { } path && impacts.TryGetValue(path, out var level)
+                        ? level
+                        : StartupImpactLevel.NotMeasured
+                ))
+                .ToList();
+        });
+        StartupItems.Clear();
+        foreach (var item in items)
+            StartupItems.Add(item);
         UpdateStartupSummary();
     }
 

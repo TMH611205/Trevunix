@@ -98,17 +98,27 @@ public sealed partial class CleanupViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRun))]
     private Task ScanAsync() => ScanItemsAsync(Items);
 
-    /// <summary>Scans the items at once (they are separate folders); each row fills in as it finishes.</summary>
+    /// <summary>Scans a few items at a time (they are separate folders); each row fills in as it finishes.</summary>
     private async Task ScanItemsAsync(IEnumerable<CleanupItem> items)
     {
         IsBusy = true;
         BusyText = Tr.Get("Cleanup.Scanning");
         try
         {
+            using var slots = new SemaphoreSlim(CleanupEngine.ScansAtOnce);
             await Task.WhenAll(
                 items.Select(async item =>
-                    item.Scan = await Task.Run(() => _engine.Scan(item.Target))
-                )
+                {
+                    await slots.WaitAsync();
+                    try
+                    {
+                        item.Scan = await Task.Run(() => _engine.Scan(item.Target));
+                    }
+                    finally
+                    {
+                        slots.Release();
+                    }
+                })
             );
         }
         finally

@@ -49,6 +49,9 @@ public static class DuplicateFinder
         CancellationToken ct
     )
     {
+        // Hashing can take minutes: whatever else runs goes first. The thread pool puts this back.
+        Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+
         var bySize = new Dictionary<long, List<string>>();
         long seen = 0;
         foreach (var file in Walk(root))

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Trevunix.Core.Monitoring;
 
 namespace Trevunix.Core.Performance;
@@ -110,4 +111,70 @@ public static class ProcessControl
             return null;
         }
     }
+
+    /// <summary>
+    ///     Low CPU, disk and memory priority while Trevunix only sits in the notification area,
+    ///     normal while its window is open. Task Scheduler starts it at low priority and Windows
+    ///     never raises that later: pages would load slowly, and whatever Trevunix starts
+    ///     (uninstallers, Explorer) would inherit it.
+    /// </summary>
+    public static void RunInBackground(bool background)
+    {
+        using var self = Process.GetCurrentProcess();
+        self.PriorityClass = background
+            ? ProcessPriorityClass.BelowNormal
+            : ProcessPriorityClass.Normal;
+        var io = background ? LowIoPriority : NormalIoPriority;
+        NtSetInformationProcess(self.Handle, ProcessIoPriority, ref io, sizeof(int));
+        var page = background ? LowPagePriority : NormalPagePriority;
+        NtSetInformationProcess(self.Handle, ProcessPagePriority, ref page, sizeof(int));
+    }
+
+    /// <summary>
+    ///     Restarts the Windows shell. Windows brings Explorer back by itself after it is killed,
+    ///     without admin rights and at normal priority, so this only starts one when it does not.
+    /// </summary>
+    public static void RestartExplorer()
+    {
+        // Someone else signed in on this PC has an Explorer too; leave that one alone.
+        using var self = Process.GetCurrentProcess();
+        IEnumerable<Process> Shells() =>
+            Process.GetProcessesByName("explorer").Where(p => p.SessionId == self.SessionId);
+
+        foreach (var explorer in Shells())
+        {
+            using (explorer)
+            {
+                try
+                {
+                    explorer.Kill();
+                    explorer.WaitForExit(5000);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+            }
+        }
+
+        for (var i = 0; i < 30; i++)
+        {
+            Thread.Sleep(100);
+            if (Shells().Any())
+                return;
+        }
+        Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+    }
+
+    private const int ProcessIoPriority = 33;
+    private const int ProcessPagePriority = 39;
+    private const int LowIoPriority = 1;
+    private const int NormalIoPriority = 2;
+    private const int LowPagePriority = 2;
+    private const int NormalPagePriority = 5;
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtSetInformationProcess(
+        IntPtr process,
+        int infoClass,
+        ref int info,
+        int length
+    );
 }

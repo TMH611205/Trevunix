@@ -19,7 +19,8 @@ public sealed partial class ProgramItem(InstalledProgram program) : ObservableOb
     /// <summary>Ticked for uninstalling several programs in one go.</summary>
     [ObservableProperty]
     private bool _isChecked;
-    public ImageSource? Icon => IconService.ForFile(Program.IconPath);
+    public ImageSource? Icon =>
+        IconService.ForFile(Program.IconPath, () => OnPropertyChanged(nameof(Icon)));
 
     public string Details =>
         string.Join(

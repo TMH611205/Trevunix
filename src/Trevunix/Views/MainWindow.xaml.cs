@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using Trevunix.Core.Updates;
 using Trevunix.Localization;
@@ -21,7 +22,12 @@ public partial class MainWindow : FluentWindow
         SettingsNav.ItemsSource = new[] { vm.SettingsItem };
         MainNav.SelectedItem = vm.Selected;
         vm.PropertyChanged += OnViewModelChanged;
+        IsVisibleChanged += (_, _) => UpdateOnScreen();
+        StateChanged += (_, _) => UpdateOnScreen();
     }
+
+    private void UpdateOnScreen() =>
+        _vm.SetOnScreen(IsVisible && WindowState != WindowState.Minimized);
 
     public string VersionText =>
         $"v{UpdateService.CurrentVersion.ToString(3)} · {SettingsViewModel.Credit}";

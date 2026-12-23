@@ -14,12 +14,11 @@ namespace Trevunix.ViewModels;
 /// </summary>
 public sealed partial class MemoryViewModel : PageSection
 {
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(2);
-
     private readonly AppSettings _settings;
     private readonly SettingsStore _store;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private DateTime? _lastClean;
+    private TimeSpan _cooldown = MemoryCleaner.MinCooldown;
 
     public MemoryViewModel(AppSettings settings, SettingsStore store)
         : base("Ram", Wpf.Ui.Controls.SymbolRegular.Ram20)
@@ -104,10 +103,13 @@ public sealed partial class MemoryViewModel : PageSection
                 Threshold.Value,
                 DateTime.Now,
                 _lastClean,
-                Cooldown
+                _cooldown
             )
         )
+        {
+            _cooldown = MemoryCleaner.NextCooldown(_cooldown, DateTime.Now - _lastClean);
             await RunCleanAsync(automatic: true);
+        }
     }
 
     private async Task RunCleanAsync(bool automatic)
@@ -115,8 +117,12 @@ public sealed partial class MemoryViewModel : PageSection
         IsBusy = true;
         try
         {
-            var purge = PurgeStandby;
-            var result = await Task.Run(() => MemoryCleaner.Clean(purge));
+            // An automatic clean comes unasked, maybe in the middle of a game. Dropping the cache too
+            // would make Windows read gigabytes back from disk, so only the button does that.
+            var purge = PurgeStandby && !automatic;
+            var result = await Task.Run(() =>
+                MemoryCleaner.Clean(purge, skipForeground: automatic)
+            );
             _lastClean = DateTime.Now;
             LastResult = Tr.Format(
                 automatic ? "Memory.Result.Auto" : "Memory.Result.Manual",

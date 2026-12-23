@@ -68,7 +68,7 @@ public sealed partial class BatteryViewModel() : PageSection("Battery", SymbolRe
 
     private bool CanLoad => !IsBusy;
 
-    public void OnShown()
+    public override void OnShown()
     {
         if (Batteries.Count == 0 && Status.Length == 0 && LoadCommand.CanExecute(null))
             LoadCommand.Execute(null);

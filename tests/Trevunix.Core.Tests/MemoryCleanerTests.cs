@@ -22,6 +22,26 @@ public class MemoryCleanerTests
         Assert.True(MemoryCleaner.ShouldAutoClean(90, 70, Now, Now.AddMinutes(-2), Cooldown));
     }
 
+    [Theory]
+    [InlineData(2, null, 2)]
+    [InlineData(2, 2, 4)]
+    [InlineData(8, 9, 16)]
+    [InlineData(16, 16, 30)]
+    [InlineData(30, 31, 30)]
+    [InlineData(8, 16, 2)]
+    public void Cooldown_grows_while_memory_fills_up_right_after_a_clean(
+        int current,
+        int? sinceLast,
+        int expected
+    ) =>
+        Assert.Equal(
+            TimeSpan.FromMinutes(expected),
+            MemoryCleaner.NextCooldown(
+                TimeSpan.FromMinutes(current),
+                sinceLast is { } minutes ? TimeSpan.FromMinutes(minutes) : null
+            )
+        );
+
     [Fact]
     public void Thresholds_run_from_60_to_90_in_steps_of_5() =>
         Assert.Equal([60, 65, 70, 75, 80, 85, 90], MemoryCleaner.AutoThresholds);

@@ -107,14 +107,14 @@ public static class CommandRunner
         };
 
         using var process = Process.Start(info)!;
+        // stdout and stderr are read on different threads; callers get one line at a time.
         var gate = new Lock();
-        var assembler = new LineAssembler(
-            (line, replace) =>
-            {
-                lock (gate)
-                    onLine(line, replace);
-            }
-        );
+        void OneAtATime(string line, bool replace)
+        {
+            lock (gate)
+                onLine(line, replace);
+        }
+        var assembler = new LineAssembler(OneAtATime);
 
         using var registration = cancellationToken.Register(() =>
         {
@@ -126,7 +126,7 @@ public static class CommandRunner
         });
 
         var stdout = Pump(process.StandardOutput, assembler);
-        var stderr = Pump(process.StandardError, new LineAssembler(onLine));
+        var stderr = Pump(process.StandardError, new LineAssembler(OneAtATime));
         await Task.WhenAll(stdout, stderr);
         await process.WaitForExitAsync(CancellationToken.None);
         assembler.Flush();
@@ -147,6 +147,8 @@ public static class CommandRunner
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // For winget, whose app names can hold any letter. From the others only ASCII is read.
+            StandardOutputEncoding = Encoding.UTF8,
         };
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
