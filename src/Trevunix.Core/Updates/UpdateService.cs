@@ -10,7 +10,7 @@ public sealed record UpdateInfo(Version Version, string DownloadUrl, string Sha2
 /// <summary>
 ///     Self-update from the GitHub releases of the repository. The new executable is
 ///     downloaded next to the running one and swapped in by rename (Windows allows
-///     renaming a running image), so the next launch runs the new version.
+///     renaming a running image) when Trevunix closes, so the next launch runs the new version.
 /// </summary>
 public static class UpdateService
 {
@@ -119,14 +119,25 @@ public static class UpdateService
             var json = await client.GetStringAsync(LatestReleaseUrl, cancellationToken);
             return ParseLatestRelease(json, CurrentVersion);
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException)
+        catch (Exception ex)
+            when (ex
+                    is HttpRequestException
+                        or TaskCanceledException
+                        or JsonException
+                        or IOException
+            )
         {
             return null;
         }
     }
 
-    /// <summary>Downloads and swaps in the update; false leaves the running exe untouched.</summary>
-    public static async Task<bool> DownloadAndStageAsync(
+    /// <summary>
+    ///     Downloads the update to <c>{exe}.new</c> and checks it; false when that did not work.
+    ///     Swap it in with <see cref="StageDownloadedFile"/> only when Trevunix closes: a
+    ///     single-file exe reads each DLL from its own path when it is first needed, so with
+    ///     another version there, every page opened for the first time fails.
+    /// </summary>
+    public static async Task<bool> DownloadAsync(
         UpdateInfo update,
         string exePath,
         CancellationToken cancellationToken = default
@@ -150,10 +161,15 @@ public static class UpdateService
             if (!await HasSha256Async(newPath, update.Sha256, cancellationToken))
                 throw new IOException("Downloaded update does not match its SHA-256 digest.");
 
-            return StageDownloadedFile(exePath);
+            return true;
         }
         catch (Exception ex)
-            when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+            when (ex
+                    is HttpRequestException
+                        or TaskCanceledException
+                        or IOException
+                        or UnauthorizedAccessException
+            )
         {
             TryDelete(newPath);
             return false;
@@ -170,15 +186,16 @@ public static class UpdateService
             return false;
 
         TryDelete(oldPath);
-        File.Move(exePath, oldPath);
         try
         {
+            File.Move(exePath, oldPath);
             File.Move(newPath, exePath);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Move(oldPath, exePath);
+            if (!File.Exists(exePath))
+                File.Move(oldPath, exePath);
             TryDelete(newPath);
             return false;
         }

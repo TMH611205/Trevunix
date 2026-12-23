@@ -7,14 +7,19 @@ namespace Trevunix.Services;
 
 public static class Dialogs
 {
-    public static async Task<bool> ConfirmAsync(string title, string message, string primary)
+    public static async Task<bool> ConfirmAsync(
+        string title,
+        string message,
+        string primary,
+        string? close = null
+    )
     {
         var box = new MessageBox
         {
             Title = title,
             Content = message,
             PrimaryButtonText = primary,
-            CloseButtonText = Tr.Get("Common.Cancel"),
+            CloseButtonText = close ?? Tr.Get("Common.Cancel"),
             Owner = Application.Current.MainWindow,
         };
         return await box.ShowDialogAsync() == MessageBoxResult.Primary;

@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Trevunix.Core.Cleanup;
 using Trevunix.Core.Common;
 using Trevunix.Core.Maintenance;
+using Trevunix.Core.Performance;
 using Trevunix.Core.Settings;
 using Trevunix.Core.Updates;
 using Trevunix.Localization;
@@ -23,6 +24,8 @@ public partial class App : Application
     private MainViewModel? _main;
     private SingleInstance? _instance;
     private bool _exiting;
+    private bool _restart;
+    private bool _updateReady;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -62,18 +65,18 @@ public partial class App : Application
         MainWindow = window;
         ThemeService.Apply(_settings.Theme, window);
         window.Closing += OnWindowClosing;
+        window.IsVisibleChanged += (_, _) => OnWindowShownOrHidden(window.IsVisible);
 
         // Started at sign-in: stay in the notification area unless there is no tray to stay in.
         var startHidden =
             e.Args.Contains(LaunchAtLogon.Argument, StringComparer.OrdinalIgnoreCase)
             && _settings.CloseToTray;
-        if (!startHidden)
+        if (startHidden)
+            ProcessControl.RunInBackground(true);
+        else
             window.Show();
         if (_store.LoadedDefaultsAfterError)
-            _ = Dialogs.InfoAsync(
-                Tr.Get("Settings.Reset.Title"),
-                Tr.Format("Settings.Reset.Message", _store.BackupPath)
-            );
+            _ = TellSettingsWereResetAsync();
 
         _tray = new TrayService();
         _tray.OpenRequested += ShowWindow;
@@ -109,26 +112,80 @@ public partial class App : Application
 
 #if !LOCAL_BUILD
         if (_settings.CheckForUpdates)
-            _ = UpdateInBackgroundAsync();
+            _ = UpdateInBackgroundAsync(startHidden);
 #endif
+    }
+
+    private static void OnWindowShownOrHidden(bool visible)
+    {
+        ProcessControl.RunInBackground(!visible);
+        // Trevunix hardly allocates in the tray, so without this .NET would hold on to what the
+        // window left behind, some 20 MB, for as long as it sits there.
+        if (!visible)
+            Task.Run(() =>
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true)
+            );
+    }
+
+    private async Task TellSettingsWereResetAsync()
+    {
+        await WindowShownAsync();
+        await Dialogs.InfoAsync(
+            Tr.Get("Settings.Reset.Title"),
+            Tr.Format("Settings.Reset.Message", _store.BackupPath)
+        );
+    }
+
+    /// <summary>
+    ///     Completes once the window is on screen. WPF cannot show a dialog for a window that was
+    ///     never shown, and one from the tray would pop up over whatever the owner is doing.
+    /// </summary>
+    private Task WindowShownAsync()
+    {
+        if (MainWindow.IsVisible)
+            return Task.CompletedTask;
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MainWindow.IsVisibleChanged += (_, _) => shown.TrySetResult();
+        return shown.Task;
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _main?.Booster.RestoreOnExit();
-        _tray?.Dispose();
-        _instance?.Dispose();
         base.OnExit(e);
+        Leave();
+        if (_restart && Environment.ProcessPath is { } exe)
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }
 
-    /// <summary>Starts a fresh Trevunix and closes this one, e.g. after a language change or update.</summary>
-    public void Restart()
+    /// <summary>
+    ///     Signing out or shutting down: Windows may end Trevunix before <see cref="OnExit"/> runs,
+    ///     so a downloaded update goes in now.
+    /// </summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
+        base.OnSessionEnding(e);
+        if (!_updateReady)
+            return;
+        Leave();
+        // The exe is another version now: stop before anything needs one more DLL from it.
+        Environment.Exit(0);
+    }
+
+    private void Leave()
+    {
+        _main?.Booster.RestoreOnExit();
+        _tray?.Dispose();
         // Let go of the single-instance lock first, or the new process would just hand over to this one.
         _instance?.Dispose();
-        _instance = null;
-        if (Environment.ProcessPath is { } exe)
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+        // Always last, see UpdateService.DownloadAsync.
+        if (_updateReady && Environment.ProcessPath is { } exe)
+            UpdateService.StageDownloadedFile(exe);
+    }
+
+    /// <summary>Closes Trevunix and starts it afresh, e.g. after a language change or update.</summary>
+    public void Restart()
+    {
+        _restart = true;
         _exiting = true;
         Shutdown();
     }
@@ -203,21 +260,28 @@ public partial class App : Application
         }
     }
 
-    private async Task UpdateInBackgroundAsync()
+    private async Task UpdateInBackgroundAsync(bool atSignIn)
     {
         if (!UpdateService.IsSelfUpdatable || Environment.ProcessPath is not { } exe)
             return;
 
         UpdateService.CleanupPreviousVersion(exe);
 
-        var update = await UpdateService.CheckAsync();
-        if (update is null || !await UpdateService.DownloadAndStageAsync(update, exe))
-            return;
+        // Right after sign-in the PC is busy enough and may not be online yet.
+        if (atSignIn)
+            await Task.Delay(TimeSpan.FromMinutes(5));
 
+        var update = await UpdateService.CheckAsync();
+        if (update is null || !await UpdateService.DownloadAsync(update, exe))
+            return;
+        _updateReady = true;
+
+        await WindowShownAsync();
         var restart = await Dialogs.ConfirmAsync(
             Tr.Get("Update.Ready.Title"),
             Tr.Format("Update.Ready.Message", update.Version),
-            Tr.Get("Update.Ready.Restart")
+            Tr.Get("Update.Ready.Restart"),
+            Tr.Get("Update.Ready.Later")
         );
         if (!restart)
             return;

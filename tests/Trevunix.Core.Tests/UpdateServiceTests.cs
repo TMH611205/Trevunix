@@ -1,10 +1,15 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
 using Trevunix.Core.Updates;
 
 namespace Trevunix.Core.Tests;
 
 public class UpdateServiceTests : IDisposable
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private readonly string _dir = Path.Combine(
         Path.GetTempPath(),
         "TrevunixUpdateTests_" + Guid.NewGuid().ToString("N")
@@ -168,6 +173,55 @@ public class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public void StageDownloadedFile_PreviousVersionStillRuns_LeavesExe()
+    {
+        var exe = Path.Combine(_dir, "Trevunix.exe");
+        File.WriteAllText(exe, "current");
+        File.WriteAllText(exe + ".old", "old");
+        File.WriteAllText(exe + ".new", "new");
+        using var running = new FileStream(exe + ".old", FileMode.Open);
+
+        Assert.False(UpdateService.StageDownloadedFile(exe));
+
+        Assert.Equal("current", File.ReadAllText(exe));
+        Assert.False(File.Exists(exe + ".new"));
+    }
+
+    [Fact]
+    public async Task DownloadAsync_LeavesTheRunningExeInPlace()
+    {
+        var exe = Path.Combine(_dir, "Trevunix.exe");
+        File.WriteAllText(exe, "current");
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var reply = Task.Run(
+            async () =>
+            {
+                using var client = await server.AcceptTcpClientAsync(Ct);
+                var stream = client.GetStream();
+                using var reader = new StreamReader(stream);
+                while (await reader.ReadLineAsync(Ct) is { Length: > 0 }) { }
+                await stream.WriteAsync(
+                    "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nnew"u8.ToArray(),
+                    Ct
+                );
+            },
+            Ct
+        );
+        var update = new UpdateInfo(
+            new Version(9, 0),
+            $"http://{server.LocalEndpoint}/Trevunix.exe",
+            Convert.ToHexStringLower(SHA256.HashData("new"u8))
+        );
+
+        Assert.True(await UpdateService.DownloadAsync(update, exe, Ct));
+        await reply;
+
+        Assert.Equal("current", File.ReadAllText(exe));
+        Assert.Equal("new", File.ReadAllText(exe + ".new"));
+    }
+
+    [Fact]
     public void CleanupPreviousVersion_RemovesLeftovers()
     {
         var exe = Path.Combine(_dir, "Trevunix.exe");
@@ -180,6 +234,13 @@ public class UpdateServiceTests : IDisposable
         Assert.True(File.Exists(exe));
         Assert.False(File.Exists(exe + ".old"));
         Assert.False(File.Exists(exe + ".new"));
+    }
+
+    [Fact]
+    public async Task CheckAsync_RequestTimesOut_MeansNoUpdate()
+    {
+        // A timeout ends like a cancelled request does. Nothing goes over the network here.
+        Assert.Null(await UpdateService.CheckAsync(new CancellationToken(canceled: true)));
     }
 
     [Fact]
