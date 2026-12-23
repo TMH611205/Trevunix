@@ -61,6 +61,8 @@ jobs:
       - name: Test
         run: dotnet run --project tests/Trevunix.Core.Tests --configuration Release --no-build
 
+      # Not compressed on purpose: a compressed exe unpacks its DLLs into RAM, some 86 MB more
+      # for as long as Trevunix runs.
       - name: Publish single-file exe
         run: >
           dotnet publish src/Trevunix/Trevunix.csproj -c Release -r win-x64 --nologo
@@ -68,7 +70,6 @@ jobs:
           -p:SelfContained=true
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
           -p:PublishReadyToRun=true
           -p:DebugType=none
           -p:Version=${{ steps.version.outputs.version }}
