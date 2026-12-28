@@ -25,13 +25,15 @@ public sealed record CleanupSource(
 /// <summary>
 ///     One line in the cleanup list, made of one or more folders. <see cref="RegistryKeys"/> are
 ///     history lists (such as the Run box) whose values are all removed; the keys stay.
+///     <see cref="EventLogs"/> are Event Viewer logs, emptied through Windows.
 /// </summary>
 public sealed record CleanupTarget(
     string Id,
     CleanupGroup Group,
     bool SelectedByDefault,
     IReadOnlyList<CleanupSource> Sources,
-    IReadOnlyList<string>? RegistryKeys = null
+    IReadOnlyList<string>? RegistryKeys = null,
+    EventLogSet? EventLogs = null
 )
 {
     /// <summary>The Recycle Bin is emptied through the shell, not by deleting files.</summary>
@@ -111,6 +113,8 @@ public static class CleanupCatalog
                 new(@"%WINDIR%\Panther", "*.log", MinAge: OneWeek, RemoveEmptyFolders: false),
             ]
         ),
+        new("EventLogs", CleanupGroup.System, true, [], EventLogs: EventLogSet.General),
+        new("SecurityLogs", CleanupGroup.System, false, [], EventLogs: EventLogSet.Security),
         new(
             "Chrome",
             CleanupGroup.Browsers,

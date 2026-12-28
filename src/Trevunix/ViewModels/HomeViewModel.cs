@@ -185,9 +185,13 @@ public sealed partial class HomeViewModel : ObservableObject
     private async Task QuickOptimizeAsync()
     {
         var tweaks = IncludeTweaks;
+        var keepLogs = _main.Settings.KeepEventLogs;
+        var message = Tr.Get(tweaks ? "Quick.Confirm.WithTweaks" : "Quick.Confirm.Message");
+        if (!keepLogs)
+            message += "\n\n" + Tr.Get("Quick.Confirm.EventLogs");
         var confirmed = await Dialogs.ConfirmAsync(
             Tr.Get("Quick.Confirm.Title"),
-            Tr.Get(tweaks ? "Quick.Confirm.WithTweaks" : "Quick.Confirm.Message"),
+            message,
             Tr.Get("Quick.Run")
         );
         if (!confirmed)
@@ -199,7 +203,7 @@ public sealed partial class HomeViewModel : ObservableObject
         {
             // Cleaning does not depend on the restore point, which can take half a minute, so
             // both run at the same time.
-            var cleaning = QuickMaintenance.CleanAsync(new CleanupEngine());
+            var cleaning = QuickMaintenance.CleanAsync(new CleanupEngine(), keepLogs);
 
             var applied = new TweakBatchResult(0, 0, false);
             OptimizeStatus = Tr.Get(tweaks ? "RestorePoint.Creating" : "Quick.Step.Cleanup");

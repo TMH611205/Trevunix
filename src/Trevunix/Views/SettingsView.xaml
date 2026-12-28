@@ -133,6 +133,24 @@
         />
       </ui:CardControl>
 
+      <ui:CardControl Margin="0,0,0,6" Icon="{ui:SymbolIcon Notepad24}">
+        <ui:CardControl.Header>
+          <StackPanel>
+            <TextBlock
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+              Text="{l:T Settings.KeepEventLogs}"
+            />
+            <TextBlock
+              Style="{StaticResource Muted}"
+              Text="{l:T Settings.KeepEventLogs.Description}"
+              TextWrapping="Wrap"
+            />
+          </StackPanel>
+        </ui:CardControl.Header>
+        <ui:ToggleSwitch IsChecked="{Binding KeepEventLogs}" />
+      </ui:CardControl>
+
       <ui:CardControl Margin="0,0,0,6" Icon="{ui:SymbolIcon Alert24}">
         <ui:CardControl.Header>
           <StackPanel>

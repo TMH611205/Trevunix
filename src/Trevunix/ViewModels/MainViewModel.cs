@@ -28,6 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
         DiskUsage = new DiskUsageViewModel();
         // Built now so automatic RAM cleaning runs even if the page is never opened.
         Memory = new MemoryViewModel(settings, store);
+        Orphans = new OrphansViewModel(settings, store);
         Booster = new GameBoosterViewModel(settings, store);
 
         Items =
@@ -46,9 +47,9 @@ public sealed partial class MainViewModel : ObservableObject
             new NavItem(
                 "Nav.Resources",
                 SymbolRegular.Flash24,
-                () => new ResourcesViewModel(Memory, Booster)
+                () => new ResourcesViewModel(Memory, Orphans, Booster)
             ),
-            new NavItem("Nav.Cleanup", SymbolRegular.Broom24, () => new CleanupViewModel()),
+            new NavItem("Nav.Cleanup", SymbolRegular.Broom24, () => new CleanupViewModel(settings)),
             new NavItem("Nav.DiskUsage", SymbolRegular.DataPie24, () => DiskUsage),
             new NavItem("Nav.Apps", SymbolRegular.Apps24, () => new AppsViewModel(RestorePoints)),
             new NavItem("Nav.Tools", SymbolRegular.Toolbox24, () => new SystemToolsViewModel(this)),
@@ -77,6 +78,8 @@ public sealed partial class MainViewModel : ObservableObject
     public HealthWatcher Health { get; }
 
     public MemoryViewModel Memory { get; }
+
+    public OrphansViewModel Orphans { get; }
 
     public GameBoosterViewModel Booster { get; }
 

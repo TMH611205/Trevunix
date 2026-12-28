@@ -26,6 +26,12 @@ public sealed class AppSettings
 
     public Maintenance.CleanFrequency AutoClean { get; set; } = Maintenance.CleanFrequency.Off;
 
+    /// <summary>
+    ///     Leave Event Viewer logs out of the scheduled and one-click cleanup, for an owner who
+    ///     looks into attacks, faults or transactions with them.
+    /// </summary>
+    public bool KeepEventLogs { get; set; }
+
     /// <summary>Closing the window keeps Trevunix running in the notification area.</summary>
     public bool CloseToTray { get; set; } = true;
 
@@ -49,6 +55,9 @@ public sealed class AppSettings
 
     /// <summary>Check once a day for app updates and driver problems and say so in the tray.</summary>
     public bool UpdateNotices { get; set; } = true;
+
+    /// <summary>Look for left-behind processes in the background and say so in the tray.</summary>
+    public bool OrphanNotices { get; set; } = true;
 
     public DateTime? LastNoticeCheck { get; set; }
 

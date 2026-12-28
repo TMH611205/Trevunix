@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Trevunix.Core.Cleanup;
 using Trevunix.Core.DiskUsage;
 using Trevunix.Core.Maintenance;
 using Trevunix.Core.Monitoring;
@@ -13,9 +14,22 @@ public class MaintenanceTests
     [Fact]
     public void Quick_cleanup_uses_the_default_targets_but_never_the_recycle_bin()
     {
-        Assert.NotEmpty(QuickMaintenance.CleanupTargets);
-        Assert.All(QuickMaintenance.CleanupTargets, t => Assert.True(t.SelectedByDefault));
-        Assert.DoesNotContain(QuickMaintenance.CleanupTargets, t => t.IsRecycleBin);
+        var targets = QuickMaintenance.CleanupTargets(keepEventLogs: false);
+
+        Assert.NotEmpty(targets);
+        Assert.All(targets, t => Assert.True(t.SelectedByDefault));
+        Assert.DoesNotContain(targets, t => t.IsRecycleBin);
+    }
+
+    [Fact]
+    public void Quick_cleanup_never_clears_security_logs_and_can_keep_all_logs()
+    {
+        var cleared = QuickMaintenance.CleanupTargets(keepEventLogs: false);
+        Assert.Equal([EventLogSet.General], cleared.Select(t => t.EventLogs).OfType<EventLogSet>());
+
+        var kept = QuickMaintenance.CleanupTargets(keepEventLogs: true);
+        Assert.Equal(cleared.Count - 1, kept.Count);
+        Assert.All(kept, t => Assert.Null(t.EventLogs));
     }
 
     [Theory]

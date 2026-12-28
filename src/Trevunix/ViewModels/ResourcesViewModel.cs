@@ -14,14 +14,18 @@ using Wpf.Ui.Controls;
 
 namespace Trevunix.ViewModels;
 
-/// <summary>The "Free up resources" page: RAM, CPU, GPU and game mode sections in one place.</summary>
+/// <summary>The "Free up resources" page: RAM, left-behind processes, CPU, GPU and game mode in one place.</summary>
 public sealed class ResourcesViewModel : SectionPage
 {
-    public ResourcesViewModel(MemoryViewModel memory, GameBoosterViewModel booster)
+    public ResourcesViewModel(
+        MemoryViewModel memory,
+        OrphansViewModel orphans,
+        GameBoosterViewModel booster
+    )
     {
         Memory = memory;
         Booster = booster;
-        Sections = [memory, Cpu, Gpu, booster];
+        Sections = [memory, orphans, Cpu, Gpu, booster];
         Selected = memory;
     }
 

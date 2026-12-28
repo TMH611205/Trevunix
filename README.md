@@ -25,8 +25,8 @@ Yêu cầu: Windows 10 hoặc 11 (x64).
 - **Tối ưu nhanh**: một nút dọn file tạm, giải phóng RAM và (tuỳ chọn) áp dụng các tinh chỉnh được khuyên dùng.
 - **Tối ưu**: tinh chỉnh quyền riêng tư, quảng cáo, AI, hiệu năng và chơi game. Trevunix lưu cài đặt gốc và tạo điểm khôi phục trước khi đổi, nên mọi tinh chỉnh đều hoàn tác được.
 - **Giao diện**: chế độ tối, màu nhấn, hiệu ứng trong suốt, tinh chỉnh thanh tác vụ và File Explorer.
-- **Giải phóng tài nguyên**: RAM (tự động khi vượt ngưỡng), CPU, GPU và **Game Booster** (chế độ nguồn hiệu năng cao, đóng các ứng dụng đã chọn).
-- **Dọn dẹp**: file tạm, báo cáo lỗi, bộ nhớ đệm Windows Update, trình duyệt, ứng dụng và Thùng rác. Có thể đặt lịch dọn tự động.
+- **Giải phóng tài nguyên**: RAM (tự động khi vượt ngưỡng), tiến trình mồ côi (đã xong việc nhưng vẫn giữ RAM), CPU, GPU và **Game Booster** (chế độ nguồn hiệu năng cao, đóng các ứng dụng đã chọn).
+- **Dọn dẹp**: file tạm, báo cáo lỗi, nhật ký Event Viewer, bộ nhớ đệm Windows Update, trình duyệt, ứng dụng và Thùng rác. Có thể đặt lịch dọn tự động. Nhật ký bảo mật chỉ bị xoá khi bạn tự chọn.
 - **Dung lượng ổ đĩa**: thư mục và tệp lớn nhất, dung lượng theo loại tệp.
 - **Ứng dụng & Khởi động**: bật/tắt chương trình chạy cùng Windows, gỡ ứng dụng cài sẵn.
 - **Công cụ tiện ích**: đo tốc độ mạng, giám sát, tiến trình, sửa lỗi Windows (SFC, DISM), đổi DNS, sức khoẻ ổ đĩa và pin.

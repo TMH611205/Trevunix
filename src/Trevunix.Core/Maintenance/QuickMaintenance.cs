@@ -9,20 +9,25 @@ public sealed record TweakBatchResult(int Applied, int Failed, bool NeedsRestart
 /// <summary>
 ///     The safe, hands-off parts of Trevunix in one place, shared by the one-click optimize on
 ///     the home page and the scheduled cleanup: the cleanup targets that are on by default
-///     (never the Recycle Bin, which may hold something the owner still wants) and the
-///     recommended tweaks.
+///     (never the Recycle Bin, which may hold something the owner still wants, and no Event
+///     Viewer logs when the owner keeps those) and the recommended tweaks.
 /// </summary>
 public static class QuickMaintenance
 {
-    public static IReadOnlyList<CleanupTarget> CleanupTargets { get; } =
-        CleanupCatalog.All.Where(t => t.SelectedByDefault && !t.IsRecycleBin).ToList();
+    /// <param name="keepEventLogs"><see cref="Settings.AppSettings.KeepEventLogs"/>.</param>
+    public static IReadOnlyList<CleanupTarget> CleanupTargets(bool keepEventLogs) =>
+        CleanupCatalog
+            .All.Where(t => t.SelectedByDefault && !t.IsRecycleBin)
+            .Where(t => !keepEventLogs || t.EventLogs is null)
+            .ToList();
 
     public static async Task<CleanupResult> CleanAsync(
         CleanupEngine engine,
+        bool keepEventLogs,
         CancellationToken cancellationToken = default
     )
     {
-        var scans = await engine.ScanAsync(CleanupTargets, cancellationToken);
+        var scans = await engine.ScanAsync(CleanupTargets(keepEventLogs), cancellationToken);
         return await engine.CleanAsync(scans, cancellationToken: cancellationToken);
     }
 

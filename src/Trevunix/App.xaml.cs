@@ -88,6 +88,7 @@ public partial class App : Application
             (title, message) => _tray.Notify(title, message)
         );
         _background.AppUpdatesFound += _main.SetAppUpdates;
+        _main.Orphans.Noticed += (title, message) => _tray.Notify(title, message);
         _main.Health.Raised += (title, message) =>
         {
             if (_settings.HealthAlerts)
@@ -235,7 +236,10 @@ public partial class App : Application
     {
         try
         {
-            var result = await QuickMaintenance.CleanAsync(new CleanupEngine());
+            var result = await QuickMaintenance.CleanAsync(
+                new CleanupEngine(),
+                _settings.KeepEventLogs
+            );
             try
             {
                 AutoCleanSchedule.SaveRun(new AutoCleanRun(DateTime.Now, result.FreedBytes));

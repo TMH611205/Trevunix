@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Trevunix.Core.Cleanup;
 using Trevunix.Core.Common;
 using Trevunix.Core.Maintenance;
+using Trevunix.Core.Settings;
 using Trevunix.Localization;
 using Trevunix.Services;
 
@@ -12,14 +13,14 @@ namespace Trevunix.ViewModels;
 
 public sealed partial class CleanupItem : ObservableObject
 {
-    public CleanupItem(CleanupTarget target)
+    public CleanupItem(CleanupTarget target, bool recommended)
     {
         Target = target;
         Name = Tr.Get($"Cleanup.Target.{target.Id}");
         Description = Tr.Get($"Cleanup.Target.{target.Id}.Description");
         GroupName = Tr.Get($"Cleanup.Group.{target.Group}");
-        Recommended = target.SelectedByDefault;
-        _isSelected = target.SelectedByDefault;
+        Recommended = recommended;
+        _isSelected = recommended;
     }
 
     public CleanupTarget Target { get; }
@@ -59,11 +60,12 @@ public sealed partial class CleanupViewModel : ObservableObject
 {
     private readonly CleanupEngine _engine = new();
 
-    public CleanupViewModel()
+    public CleanupViewModel(AppSettings settings)
     {
+        var recommended = QuickMaintenance.CleanupTargets(settings.KeepEventLogs);
         foreach (var target in CleanupCatalog.All)
         {
-            var item = new CleanupItem(target);
+            var item = new CleanupItem(target, recommended.Contains(target));
             item.PropertyChanged += OnItemChanged;
             Items.Add(item);
         }
@@ -133,6 +135,16 @@ public sealed partial class CleanupViewModel : ObservableObject
     {
         var chosen = Items.Where(i => i.IsSelected && i.HasFiles).ToList();
 
+        if (
+            chosen.Any(i => i.Target.EventLogs == EventLogSet.Security)
+            && !await Dialogs.ConfirmAsync(
+                Tr.Get("Cleanup.ConfirmSecurityLogs.Title"),
+                Tr.Get("Cleanup.ConfirmSecurityLogs.Message"),
+                Tr.Get("Cleanup.ConfirmSecurityLogs.Primary")
+            )
+        )
+            return;
+
         var bin = chosen.FirstOrDefault(i => i.Target.IsRecycleBin);
         if (bin is not null)
         {
@@ -189,6 +201,13 @@ public sealed partial class CleanupViewModel : ObservableObject
             .Files.OrderByDescending(f => f.Size)
             .Take(shown)
             .Select(f => $"{ByteSize.Format(f.Size, Tr.Culture), 10}   {f.Path}")
+            .Concat(
+                scan.EventLogs.OrderByDescending(l => l.Size)
+                    .Select(l =>
+                        $"{ByteSize.Format(l.Size, Tr.Culture), 10}   "
+                        + Tr.Format("Cleanup.PreviewLog", l.Name, l.Records)
+                    )
+            )
             .ToList();
         if (scan.Files.Count > shown)
             lines.Add(

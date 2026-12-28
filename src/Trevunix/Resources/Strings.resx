@@ -2410,4 +2410,102 @@ CPU {0}% · RAM {1}%</value>
   <data name="AppUpdates.Failed" xml:space="preserve">
     <value>Not updated</value>
   </data>
+  <data name="Cleanup.Target.EventLogs" xml:space="preserve">
+    <value>Event Viewer logs</value>
+  </data>
+  <data name="Cleanup.Target.EventLogs.Description" xml:space="preserve">
+    <value>What Windows and apps note down while running. Only needed to look into a problem. Security logs are kept.</value>
+  </data>
+  <data name="Cleanup.Target.SecurityLogs" xml:space="preserve">
+    <value>Security logs in Event Viewer</value>
+  </data>
+  <data name="Cleanup.Target.SecurityLogs.Description" xml:space="preserve">
+    <value>Sign-ins, Defender, PowerShell and remote access. Keep these if you may need to trace an attack. Antivirus software may warn when they are cleared.</value>
+  </data>
+  <data name="Cleanup.PreviewLog" xml:space="preserve">
+    <value>{0} ({1:N0} events)</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Title" xml:space="preserve">
+    <value>Clear the security logs?</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Message" xml:space="preserve">
+    <value>Sign-in, Defender, PowerShell and remote access logs will be deleted for good. After that, an earlier attack on this PC can no longer be traced.</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Primary" xml:space="preserve">
+    <value>Clear and clean up</value>
+  </data>
+  <data name="Quick.Confirm.EventLogs" xml:space="preserve">
+    <value>Event Viewer logs are cleared too, except the security logs. To keep them all, turn on "Keep Event Viewer logs" in Settings.</value>
+  </data>
+  <data name="Settings.KeepEventLogs" xml:space="preserve">
+    <value>Keep Event Viewer logs</value>
+  </data>
+  <data name="Settings.KeepEventLogs.Description" xml:space="preserve">
+    <value>Turn on if you look into attacks, faults or transactions. When off, the scheduled cleanup and one-click optimize clear these logs, but never the security logs.</value>
+  </data>
+  <data name="Section.Orphans" xml:space="preserve">
+    <value>Left-behind processes</value>
+  </data>
+  <data name="Section.Orphans.Description" xml:space="preserve">
+    <value>Finished but still taking up RAM</value>
+  </data>
+  <data name="Orphans.Description" xml:space="preserve">
+    <value>These are processes whose starter is gone. They have no window, no network connection and nothing to do, but still hold RAM.</value>
+  </data>
+  <data name="Orphans.Scan" xml:space="preserve">
+    <value>Scan again</value>
+  </data>
+  <data name="Orphans.Scanning" xml:space="preserve">
+    <value>Looking for left-behind processes…</value>
+  </data>
+  <data name="Orphans.None" xml:space="preserve">
+    <value>No left-behind processes.</value>
+  </data>
+  <data name="Orphans.Found" xml:space="preserve">
+    <value>{0} left behind, holding {1} of RAM</value>
+  </data>
+  <data name="Orphans.NameAndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="Orphans.Started" xml:space="preserve">
+    <value>Running since {0}</value>
+  </data>
+  <data name="Orphans.EndAll" xml:space="preserve">
+    <value>End all</value>
+  </data>
+  <data name="Orphans.Ended" xml:space="preserve">
+    <value>Ended {0} of {1}, about {2} of RAM is free again.</value>
+  </data>
+  <data name="Orphans.Confirm.Title" xml:space="preserve">
+    <value>End these processes?</value>
+  </data>
+  <data name="Orphans.Confirm.Message" xml:space="preserve">
+    <value>{0}
+
+If you know one of them has to run in the background, leave it.</value>
+  </data>
+  <data name="Orphans.Holders.Title" xml:space="preserve">
+    <value>Programs holding on to finished processes and threads</value>
+  </data>
+  <data name="Orphans.Holders.Hint" xml:space="preserve">
+    <value>These have ended, but Windows cannot clear them from memory until the program below lets go. Close and reopen it, or restart the PC if it belongs to Windows.</value>
+  </data>
+  <data name="Orphans.Holder" xml:space="preserve">
+    <value>{0:N0} processes, {1:N0} threads</value>
+  </data>
+  <data name="Orphans.Notices" xml:space="preserve">
+    <value>Tell me about left-behind processes</value>
+  </data>
+  <data name="Orphans.Notices.Description" xml:space="preserve">
+    <value>While Trevunix is running it looks every 10 minutes, and tells you once when processes idle for over 30 minutes hold 50 MB of RAM or more.</value>
+  </data>
+  <data name="Orphans.Notice.Title" xml:space="preserve">
+    <value>Left-behind processes</value>
+  </data>
+  <data name="Orphans.Notice" xml:space="preserve">
+    <value>{0} finished processes still hold {1} of RAM. Open Free up resources &gt; Left-behind processes in Trevunix.</value>
+  </data>
+  <data name="Orphans.Safety" xml:space="preserve">
+    <value>Trevunix never ends a process by itself. Parts of Windows, services and programs that start with Windows are not listed.</value>
+  </data>
 </root>

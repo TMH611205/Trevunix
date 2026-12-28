@@ -1,0 +1,175 @@
+<UserControl
+  x:Class="Trevunix.Views.OrphansView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:l="clr-namespace:Trevunix.Localization"
+  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel>
+      <!-- What was found and the buttons -->
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock
+            FontSize="16"
+            FontWeight="SemiBold"
+            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+            Text="{Binding Summary}"
+            TextWrapping="Wrap"
+          />
+          <TextBlock
+            Margin="0,2,0,12"
+            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+            Text="{l:T Orphans.Description}"
+            TextWrapping="Wrap"
+          />
+          <StackPanel Orientation="Horizontal">
+            <ui:Button
+              Margin="0,0,8,0"
+              Appearance="Danger"
+              Command="{Binding EndAllCommand}"
+              Content="{l:T Orphans.EndAll}"
+              Icon="{ui:SymbolIcon Dismiss24}"
+            />
+            <ui:Button
+              Command="{Binding ScanCommand}"
+              Content="{l:T Orphans.Scan}"
+              Icon="{ui:SymbolIcon ArrowClockwise24}"
+            />
+            <ui:ProgressRing
+              Width="20"
+              Height="20"
+              Margin="12,0,0,0"
+              Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"
+            />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock
+        Margin="2,8,0,0"
+        Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+        Text="{Binding Status}"
+        TextWrapping="Wrap"
+        Visibility="{Binding Status, Converter={StaticResource VisibleWhen}}"
+      />
+
+      <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="0,0,0,6" Padding="14,10" Style="{StaticResource Panel}">
+              <DockPanel>
+                <Grid Width="24" Height="24" Margin="0,0,12,0" DockPanel.Dock="Left">
+                  <ui:SymbolIcon
+                    FontSize="18"
+                    Symbol="Apps24"
+                    Visibility="{Binding Icon, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"
+                  />
+                  <Image
+                    RenderOptions.BitmapScalingMode="HighQuality"
+                    Source="{Binding Icon}"
+                    Visibility="{Binding Icon, Converter={StaticResource VisibleWhen}}"
+                  />
+                </Grid>
+                <ui:Button
+                  Margin="16,0,0,0"
+                  VerticalAlignment="Center"
+                  Appearance="Danger"
+                  Command="{Binding DataContext.EndCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                  CommandParameter="{Binding}"
+                  DockPanel.Dock="Right"
+                  Icon="{ui:SymbolIcon Dismiss24}"
+                  ToolTip="{l:T Processes.End}"
+                />
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right">
+                  <TextBlock
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                    Text="{Binding MemoryText}"
+                    TextAlignment="Right"
+                  />
+                  <TextBlock
+                    FontSize="11"
+                    Style="{StaticResource Muted}"
+                    Text="{Binding StartedText}"
+                    TextAlignment="Right"
+                  />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                    Text="{Binding Name}"
+                    TextTrimming="CharacterEllipsis"
+                  />
+                  <TextBlock FontSize="11" Style="{StaticResource Muted}" Text="{Binding Path}" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- Ended processes and threads that some program still holds on to -->
+      <StackPanel Visibility="{Binding Holders.Count, Converter={StaticResource VisibleWhen}}">
+        <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T Orphans.Holders.Title}" />
+        <TextBlock
+          Margin="0,0,0,8"
+          Style="{StaticResource Muted}"
+          Text="{l:T Orphans.Holders.Hint}"
+          TextTrimming="None"
+          TextWrapping="Wrap"
+        />
+        <ItemsControl ItemsSource="{Binding Holders}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,0,6" Padding="14,10" Style="{StaticResource Panel}">
+                <DockPanel>
+                  <TextBlock
+                    Margin="12,0,0,0"
+                    DockPanel.Dock="Right"
+                    Style="{StaticResource Muted}"
+                    Text="{Binding Text}"
+                  />
+                  <TextBlock
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                    Text="{Binding Name}"
+                    TextTrimming="CharacterEllipsis"
+                  />
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T Memory.Auto.Title}" />
+      <ui:CardControl Margin="0,0,0,6" Icon="{ui:SymbolIcon Alert24}">
+        <ui:CardControl.Header>
+          <StackPanel>
+            <TextBlock
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+              Text="{l:T Orphans.Notices}"
+            />
+            <TextBlock
+              Style="{StaticResource Muted}"
+              Text="{l:T Orphans.Notices.Description}"
+              TextTrimming="None"
+              TextWrapping="Wrap"
+            />
+          </StackPanel>
+        </ui:CardControl.Header>
+        <ui:ToggleSwitch IsChecked="{Binding Notices}" />
+      </ui:CardControl>
+
+      <ui:InfoBar
+        Margin="0,12,0,0"
+        IsClosable="False"
+        IsOpen="True"
+        Message="{l:T Orphans.Safety}"
+        Severity="Informational"
+      />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

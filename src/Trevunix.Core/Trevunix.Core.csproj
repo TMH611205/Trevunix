@@ -4,6 +4,7 @@
     <RootNamespace>Trevunix.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.13" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.13" />
     <PackageReference Include="System.Management" Version="10.0.13" />
   </ItemGroup>

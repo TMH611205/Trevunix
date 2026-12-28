@@ -15,7 +15,8 @@ public sealed class TargetScan
         List<FoundFile> files,
         List<CleanedRoot> roots,
         long keptFiles = 0,
-        int registryValues = 0
+        int registryValues = 0,
+        IReadOnlyList<FoundLog>? eventLogs = null
     )
     {
         Target = target;
@@ -23,12 +24,15 @@ public sealed class TargetScan
         Roots = roots;
         KeptFiles = keptFiles;
         RegistryValues = registryValues;
-        Size = files.Sum(f => f.Size);
-        Count = files.Count + registryValues;
+        EventLogs = eventLogs ?? [];
+        Size = files.Sum(f => f.Size) + EventLogs.Sum(l => l.Size);
+        Count = files.Count + registryValues + EventLogs.Count;
     }
 
     /// <summary>History entries found under the target's registry keys.</summary>
     public int RegistryValues { get; }
+
+    public IReadOnlyList<FoundLog> EventLogs { get; } = [];
 
     internal TargetScan(CleanupTarget target, long size, long count)
     {
@@ -167,7 +171,8 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
         }
 
         var values = target.RegistryKeys?.Sum(RegistryTraces.Count) ?? 0;
-        return new TargetScan(target, files, roots, kept, values);
+        var logs = target.EventLogs is { } set ? EventLogs.List(set) : [];
+        return new TargetScan(target, files, roots, kept, values, logs);
     }
 
     public Task<CleanupResult> CleanAsync(
@@ -241,6 +246,18 @@ public sealed class CleanupEngine(Func<DateTime>? utcNow = null, CleanupSafety? 
                 RemoveEmptyFolders(root);
             if (scan.RegistryValues > 0)
                 deleted += scan.Target.RegistryKeys!.Sum(RegistryTraces.Clear);
+            foreach (var log in scan.EventLogs)
+            {
+                if (EventLogs.Clear(log.Name))
+                {
+                    freed += log.Size;
+                    deleted++;
+                }
+                else
+                {
+                    skipped++;
+                }
+            }
 
             progress?.Report(new CleanupProgress(scan.Target.Id, done, scan.Files.Count));
         }

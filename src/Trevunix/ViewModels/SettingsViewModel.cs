@@ -49,6 +49,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _healthAlerts = settings.HealthAlerts;
         _cleanBrowsersOnClose = settings.CleanBrowsersOnClose;
         _updateNotices = settings.UpdateNotices;
+        _keepEventLogs = settings.KeepEventLogs;
         _autoCleanStatus = LastRunText();
     }
 
@@ -105,6 +106,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _updateNotices;
+
+    [ObservableProperty]
+    private bool _keepEventLogs;
+
+    partial void OnKeepEventLogsChanged(bool value)
+    {
+        _settings.KeepEventLogs = value;
+        Save();
+    }
 
     partial void OnCleanBrowsersOnCloseChanged(bool value)
     {

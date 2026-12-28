@@ -2410,4 +2410,102 @@ CPU {0}% · RAM {1}%</value>
   <data name="AppUpdates.Failed" xml:space="preserve">
     <value>Chưa cập nhật được</value>
   </data>
+  <data name="Cleanup.Target.EventLogs" xml:space="preserve">
+    <value>Nhật ký Event Viewer</value>
+  </data>
+  <data name="Cleanup.Target.EventLogs.Description" xml:space="preserve">
+    <value>Những gì Windows và ứng dụng ghi lại khi chạy. Chỉ cần khi điều tra sự cố. Nhật ký bảo mật được giữ lại.</value>
+  </data>
+  <data name="Cleanup.Target.SecurityLogs" xml:space="preserve">
+    <value>Nhật ký bảo mật trong Event Viewer</value>
+  </data>
+  <data name="Cleanup.Target.SecurityLogs.Description" xml:space="preserve">
+    <value>Đăng nhập, Defender, PowerShell và truy cập từ xa. Hãy giữ lại nếu có thể cần truy vết tấn công. Phần mềm diệt virus có thể cảnh báo khi xoá.</value>
+  </data>
+  <data name="Cleanup.PreviewLog" xml:space="preserve">
+    <value>{0} ({1:N0} sự kiện)</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Title" xml:space="preserve">
+    <value>Xoá nhật ký bảo mật?</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Message" xml:space="preserve">
+    <value>Nhật ký đăng nhập, Defender, PowerShell và truy cập từ xa sẽ bị xoá vĩnh viễn. Sau đó không thể truy vết các cuộc tấn công đã xảy ra trên máy này nữa.</value>
+  </data>
+  <data name="Cleanup.ConfirmSecurityLogs.Primary" xml:space="preserve">
+    <value>Xoá và dọn dẹp</value>
+  </data>
+  <data name="Quick.Confirm.EventLogs" xml:space="preserve">
+    <value>Nhật ký Event Viewer cũng được xoá, trừ nhật ký bảo mật. Muốn giữ tất cả, hãy bật "Giữ nhật ký Event Viewer" trong Cài đặt.</value>
+  </data>
+  <data name="Settings.KeepEventLogs" xml:space="preserve">
+    <value>Giữ nhật ký Event Viewer</value>
+  </data>
+  <data name="Settings.KeepEventLogs.Description" xml:space="preserve">
+    <value>Bật nếu bạn cần điều tra tấn công, sự cố hoặc giao dịch. Khi tắt, Dọn dẹp tự động và Tối ưu nhanh sẽ xoá các nhật ký này, nhưng không bao giờ xoá nhật ký bảo mật.</value>
+  </data>
+  <data name="Section.Orphans" xml:space="preserve">
+    <value>Tiến trình mồ côi</value>
+  </data>
+  <data name="Section.Orphans.Description" xml:space="preserve">
+    <value>Đã xong việc nhưng vẫn chiếm RAM</value>
+  </data>
+  <data name="Orphans.Description" xml:space="preserve">
+    <value>Là tiến trình mà chương trình mở ra nó đã đóng: không có cửa sổ, không kết nối mạng, không làm gì nhưng vẫn giữ RAM.</value>
+  </data>
+  <data name="Orphans.Scan" xml:space="preserve">
+    <value>Quét lại</value>
+  </data>
+  <data name="Orphans.Scanning" xml:space="preserve">
+    <value>Đang tìm tiến trình mồ côi…</value>
+  </data>
+  <data name="Orphans.None" xml:space="preserve">
+    <value>Không có tiến trình mồ côi nào.</value>
+  </data>
+  <data name="Orphans.Found" xml:space="preserve">
+    <value>{0} tiến trình mồ côi đang giữ {1} RAM</value>
+  </data>
+  <data name="Orphans.NameAndMore" xml:space="preserve">
+    <value>{0} và {1} tiến trình con</value>
+  </data>
+  <data name="Orphans.Started" xml:space="preserve">
+    <value>Chạy từ {0}</value>
+  </data>
+  <data name="Orphans.EndAll" xml:space="preserve">
+    <value>Kết thúc tất cả</value>
+  </data>
+  <data name="Orphans.Ended" xml:space="preserve">
+    <value>Đã kết thúc {0}/{1}, trả lại khoảng {2} RAM.</value>
+  </data>
+  <data name="Orphans.Confirm.Title" xml:space="preserve">
+    <value>Kết thúc các tiến trình này?</value>
+  </data>
+  <data name="Orphans.Confirm.Message" xml:space="preserve">
+    <value>{0}
+
+Nếu bạn biết tiến trình nào cần chạy nền thì hãy để lại.</value>
+  </data>
+  <data name="Orphans.Holders.Title" xml:space="preserve">
+    <value>Ứng dụng chưa nhả tiến trình và luồng đã xong</value>
+  </data>
+  <data name="Orphans.Holders.Hint" xml:space="preserve">
+    <value>Chúng đã kết thúc nhưng Windows chưa thể xoá khỏi bộ nhớ vì ứng dụng dưới đây chưa nhả ra. Hãy đóng rồi mở lại ứng dụng đó, hoặc khởi động lại máy nếu là thành phần của Windows.</value>
+  </data>
+  <data name="Orphans.Holder" xml:space="preserve">
+    <value>{0:N0} tiến trình, {1:N0} luồng</value>
+  </data>
+  <data name="Orphans.Notices" xml:space="preserve">
+    <value>Báo khi có tiến trình mồ côi</value>
+  </data>
+  <data name="Orphans.Notices.Description" xml:space="preserve">
+    <value>Khi đang chạy, Trevunix quét 10 phút một lần và báo một lần khi có tiến trình không làm gì hơn 30 phút mà vẫn giữ từ 50 MB RAM.</value>
+  </data>
+  <data name="Orphans.Notice.Title" xml:space="preserve">
+    <value>Có tiến trình mồ côi</value>
+  </data>
+  <data name="Orphans.Notice" xml:space="preserve">
+    <value>{0} tiến trình đã xong việc vẫn giữ {1} RAM. Mở Giải phóng tài nguyên &gt; Tiến trình mồ côi trong Trevunix.</value>
+  </data>
+  <data name="Orphans.Safety" xml:space="preserve">
+    <value>Trevunix không tự kết thúc tiến trình nào. Thành phần Windows, dịch vụ và ứng dụng khởi động cùng Windows không nằm trong danh sách.</value>
+  </data>
 </root>
