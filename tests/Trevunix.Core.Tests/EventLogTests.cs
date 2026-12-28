@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Trevunix.Core.Cleanup;
 
 namespace Trevunix.Core.Tests;
@@ -46,4 +47,40 @@ public class EventLogTests
     [Fact]
     public void Clearing_a_log_that_does_not_exist_is_refused_not_thrown() =>
         Assert.False(EventLogs.Clear("Trevunix-No-Such-Log/Operational"));
+
+    /// <summary>On a log of its own, so nothing real is lost.</summary>
+    [Fact]
+    public void Cleanup_empties_a_real_log_WhenElevated()
+    {
+        Admin.SkipIfNotElevated();
+        var name = $"Trevunix-Test-{Guid.NewGuid():N}";
+        FoundLog? Find() =>
+            EventLogs.List(EventLogSet.General).SingleOrDefault(l => l.Name == name);
+
+        var source = name + "-Source";
+        EventLog.CreateEventSource(source, name);
+        try
+        {
+            // Windows takes a moment to notice a new log.
+            Assert.True(
+                SpinWait.SpinUntil(
+                    () =>
+                    {
+                        EventLog.WriteEntry(source, "test");
+                        Thread.Sleep(500);
+                        return Find() is not null;
+                    },
+                    TimeSpan.FromSeconds(30)
+                )
+            );
+
+            Assert.True(EventLogs.Clear(name));
+
+            Assert.Null(Find());
+        }
+        finally
+        {
+            EventLog.Delete(name);
+        }
+    }
 }

@@ -185,6 +185,45 @@ public class OrphanTests
         }
     }
 
+    /// <summary>The whole way on real processes: found while idle, then ended.</summary>
+    [Fact]
+    public async Task Real_process_whose_starter_left_is_found_and_ended()
+    {
+        // The outer cmd leaves at once; the inner one waits for a key that never comes.
+        using var starter = Process.Start(
+            new ProcessStartInfo("cmd.exe", "/c start /b cmd /c pause")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+            }
+        )!;
+        Assert.True(starter.WaitForExit(10_000));
+        // Starting up is work too.
+        await Task.Delay(2000, TestContext.Current.CancellationToken);
+        var first = ProcessLook.Take();
+        var left = Assert.Single(first, p => p.ParentId == starter.Id && p.Name == "cmd");
+        try
+        {
+            // Looked at from later on, or it would be too young.
+            var later = DateTime.Now + OrphanFinder.MinAge;
+            var finder = ProcessLook.CreateFinder();
+            finder.Update(first, NoStartup, later);
+            await Task.Delay(Gap, TestContext.Current.CancellationToken);
+
+            var found = finder.Update(ProcessLook.Take(), NoStartup, later + Gap);
+
+            var orphan = Assert.Single(found, o => o.Id == left.Id);
+            Assert.True(OrphanFinder.End(orphan));
+            Assert.DoesNotContain(ProcessLook.Take(), p => p.Id == left.Id);
+        }
+        finally
+        {
+            Core.Monitoring.ProcessSampler.Kill(left.Id);
+        }
+    }
+
     [Fact]
     public void Owners_are_the_last_field_of_each_row()
     {
@@ -224,6 +263,46 @@ public class OrphanTests
     [Fact]
     public void Finding_finished_handles_works_on_this_machine() =>
         Assert.All(FinishedHandles.Find(), h => Assert.True(h.Total >= 50));
+
+    [Fact]
+    public async Task Program_that_keeps_ended_processes_is_named_WhenElevated()
+    {
+        Admin.SkipIfNotElevated();
+        const int kept = 5;
+        var info = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        info.ArgumentList.Add("-NoProfile");
+        info.ArgumentList.Add("-NonInteractive");
+        info.ArgumentList.Add("-Command");
+        info.ArgumentList.Add(
+            $"$i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', '/c exit'; "
+                + "$i.UseShellExecute = $false; "
+                + $"$keep = 1..{kept} | ForEach-Object {{ $p = [Diagnostics.Process]::Start($i); "
+                + "$null = $p.Handle; $p.WaitForExit(); $p }; 'ready'; Start-Sleep 120"
+        );
+        using var holder = Process.Start(info)!;
+        try
+        {
+            var ready = await holder
+                .StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken)
+                .AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            Assert.Equal("ready", ready);
+
+            var found = Assert.Single(FinishedHandles.Find(kept), h => h.Id == holder.Id);
+
+            Assert.Equal("powershell", found.Name);
+            Assert.True(found.Processes >= kept);
+        }
+        finally
+        {
+            holder.Kill();
+        }
+    }
 
     private static FinishedHandles.HandleEntry Handle(nint target, nint process, nint value) =>
         new()
